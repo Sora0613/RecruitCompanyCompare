@@ -1,0 +1,2007 @@
+{
+  "generatedAt": "2026-12-16T00:00:00+09:00",
+  "mhlwAsOf": "2026-11-30",
+  "isMock": true,
+  "companies": [
+    {
+      "edinetCode": "X00001",
+      "secCode": "0001",
+      "corporateNumber": null,
+      "name": "サンプルシステムズ株式会社",
+      "nameKana": "サンプルシステムズ",
+      "industry": "情報・通信業",
+      "prefecture": "東京都",
+      "employees": 3910,
+      "averageAge": 31,
+      "averageTenureYears": 16.7,
+      "averageAnnualSalaryYen": 10220000,
+      "netIncomeHistory": [
+        911000000,
+        4140000000,
+        653000000,
+        13591000000,
+        26220000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 8.7,
+      "paidLeaveRate": 83.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0001",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00002",
+      "secCode": "0002",
+      "corporateNumber": null,
+      "name": "サンプルテクノ株式会社",
+      "nameKana": "サンプルテクノ",
+      "industry": "情報・通信業",
+      "prefecture": "大阪府",
+      "employees": 7377,
+      "averageAge": 33.2,
+      "averageTenureYears": 8.5,
+      "averageAnnualSalaryYen": 4880000,
+      "netIncomeHistory": [
+        994000000,
+        36831000000,
+        85000000,
+        8438000000,
+        7253000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 5.8,
+      "paidLeaveRate": 79.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0002",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00003",
+      "secCode": "0003",
+      "corporateNumber": null,
+      "name": "サンプルネットワークス株式会社",
+      "nameKana": "サンプルネットワークス",
+      "industry": "情報・通信業",
+      "prefecture": "福岡県",
+      "employees": 11811,
+      "averageAge": 37.6,
+      "averageTenureYears": 14.7,
+      "averageAnnualSalaryYen": 4070000,
+      "netIncomeHistory": [
+        9232000000,
+        30541000000,
+        -3755000000,
+        14001000000,
+        -12884000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 42.7,
+      "paidLeaveRate": 71.8,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0003",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00004",
+      "secCode": "0004",
+      "corporateNumber": null,
+      "name": "サンプルデータ株式会社",
+      "nameKana": "サンプルデータ",
+      "industry": "情報・通信業",
+      "prefecture": "愛知県",
+      "employees": 14750,
+      "averageAge": 32.8,
+      "averageTenureYears": 18.5,
+      "averageAnnualSalaryYen": 10840000,
+      "netIncomeHistory": [
+        1741000000,
+        22699000000,
+        4786000000,
+        33804000000,
+        29534000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 8.1,
+      "paidLeaveRate": 85.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0004",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00005",
+      "secCode": "0005",
+      "corporateNumber": null,
+      "name": "サンプルデジタル株式会社",
+      "nameKana": "サンプルデジタル",
+      "industry": "情報・通信業",
+      "prefecture": "神奈川県",
+      "employees": 15845,
+      "averageAge": 44.6,
+      "averageTenureYears": 9.4,
+      "averageAnnualSalaryYen": 7660000,
+      "netIncomeHistory": [
+        5058000000,
+        21607000000,
+        44178000000,
+        7747000000,
+        4321000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 42,
+      "paidLeaveRate": 34.7,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0005",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00006",
+      "secCode": "0006",
+      "corporateNumber": null,
+      "name": "サンプルソフト株式会社",
+      "nameKana": "サンプルソフト",
+      "industry": "情報・通信業",
+      "prefecture": "北海道",
+      "employees": 93,
+      "averageAge": 44.5,
+      "averageTenureYears": 13.3,
+      "averageAnnualSalaryYen": 8690000,
+      "netIncomeHistory": [
+        39272000000,
+        23749000000,
+        34487000000,
+        42059000000,
+        3525000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 11.2,
+      "paidLeaveRate": 87.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0006",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00007",
+      "secCode": "0007",
+      "corporateNumber": null,
+      "name": "サンプルクラウド株式会社",
+      "nameKana": "サンプルクラウド",
+      "industry": "情報・通信業",
+      "prefecture": "東京都",
+      "employees": 16206,
+      "averageAge": 43.7,
+      "averageTenureYears": 14.3,
+      "averageAnnualSalaryYen": 10050000,
+      "netIncomeHistory": [
+        1006000000,
+        14548000000,
+        33755000000,
+        49614000000,
+        13721000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 8.2,
+      "paidLeaveRate": 81.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0007",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00008",
+      "secCode": "0008",
+      "corporateNumber": null,
+      "name": "サンプルコミュニケーションズ株式会社",
+      "nameKana": "サンプルコミュニケーションズ",
+      "industry": "情報・通信業",
+      "prefecture": "宮城県",
+      "employees": 2052,
+      "averageAge": 39.6,
+      "averageTenureYears": 10.6,
+      "averageAnnualSalaryYen": 10090000,
+      "netIncomeHistory": [
+        33415000000,
+        45707000000,
+        37514000000,
+        43433000000,
+        15279000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 12.1,
+      "paidLeaveRate": null,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0008",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00009",
+      "secCode": "0009",
+      "corporateNumber": null,
+      "name": "サンプル商事株式会社",
+      "nameKana": "サンプルショウジ",
+      "industry": "卸売業",
+      "prefecture": "大阪府",
+      "employees": 18199,
+      "averageAge": 33.2,
+      "averageTenureYears": 19.1,
+      "averageAnnualSalaryYen": 10520000,
+      "netIncomeHistory": [
+        35131000000,
+        2983000000,
+        43964000000,
+        6112000000,
+        35319000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 8.2,
+      "paidLeaveRate": 88.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0009",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00010",
+      "secCode": "0010",
+      "corporateNumber": null,
+      "name": "サンプル物産株式会社",
+      "nameKana": "サンプルブッサン",
+      "industry": "卸売業",
+      "prefecture": "東京都",
+      "employees": 16534,
+      "averageAge": 32.6,
+      "averageTenureYears": 5.6,
+      "averageAnnualSalaryYen": 8580000,
+      "netIncomeHistory": [
+        -97750000,
+        14664000000,
+        17007000000,
+        44990000000,
+        19427000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 40.8,
+      "paidLeaveRate": 31.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0010",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00011",
+      "secCode": "0011",
+      "corporateNumber": null,
+      "name": "サンプル流通株式会社",
+      "nameKana": "サンプルリュウツウ",
+      "industry": "卸売業",
+      "prefecture": "愛知県",
+      "employees": 8904,
+      "averageAge": 44.9,
+      "averageTenureYears": 9.4,
+      "averageAnnualSalaryYen": 4600000,
+      "netIncomeHistory": [
+        -2286500000,
+        37977000000,
+        8420000000,
+        26610000000,
+        10903000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 40,
+      "paidLeaveRate": 34.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0011",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00012",
+      "secCode": "0012",
+      "corporateNumber": null,
+      "name": "サンプル貿易株式会社",
+      "nameKana": "サンプルボウエキ",
+      "industry": "卸売業",
+      "prefecture": "福岡県",
+      "employees": 3503,
+      "averageAge": 33.9,
+      "averageTenureYears": 10.3,
+      "averageAnnualSalaryYen": 5820000,
+      "netIncomeHistory": [
+        44045000000,
+        21766000000,
+        26294000000,
+        16462000000,
+        43032000000
+      ],
+      "goingConcernNote": true,
+      "overtimeHoursPerMonth": 8.2,
+      "paidLeaveRate": 33.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0012",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00013",
+      "secCode": "0013",
+      "corporateNumber": null,
+      "name": "サンプルロジスティクス株式会社",
+      "nameKana": "サンプルロジスティクス",
+      "industry": "卸売業",
+      "prefecture": "広島県",
+      "employees": 14516,
+      "averageAge": 44,
+      "averageTenureYears": 5.9,
+      "averageAnnualSalaryYen": 8340000,
+      "netIncomeHistory": [
+        18950000000,
+        12685000000,
+        25106000000,
+        22131000000,
+        15813000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 38.4,
+      "paidLeaveRate": 81.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0013",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00014",
+      "secCode": "0014",
+      "corporateNumber": null,
+      "name": "サンプルフーズ株式会社",
+      "nameKana": "サンプルフーズ",
+      "industry": "卸売業",
+      "prefecture": "東京都",
+      "employees": 7291,
+      "averageAge": 32.8,
+      "averageTenureYears": 16,
+      "averageAnnualSalaryYen": 6700000,
+      "netIncomeHistory": [
+        29521000000,
+        -11707750000,
+        5177000000,
+        34787000000,
+        26550000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 38.4,
+      "paidLeaveRate": 71.1,
+      "violations": [
+        {
+          "publishedDate": "2026-06-10",
+          "bureau": "東京労働局",
+          "law": "労働基準法第32条",
+          "summary": "（架空）時間外労働に関する違反の事例"
+        }
+      ],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0014",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00015",
+      "secCode": "0015",
+      "corporateNumber": null,
+      "name": "サンプル食品株式会社",
+      "nameKana": "サンプルショクヒン",
+      "industry": "卸売業",
+      "prefecture": "大阪府",
+      "employees": 11007,
+      "averageAge": 34,
+      "averageTenureYears": 5.5,
+      "averageAnnualSalaryYen": 9790000,
+      "netIncomeHistory": [
+        -10814750000,
+        8953000000,
+        13122000000,
+        19048000000,
+        46297000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 18.8,
+      "paidLeaveRate": 41.5,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0015",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00016",
+      "secCode": "0016",
+      "corporateNumber": null,
+      "name": "サンプル建材株式会社",
+      "nameKana": "サンプルケンザイ",
+      "industry": "卸売業",
+      "prefecture": "神奈川県",
+      "employees": 5987,
+      "averageAge": 34,
+      "averageTenureYears": 18.3,
+      "averageAnnualSalaryYen": 10550000,
+      "netIncomeHistory": [
+        42410000000,
+        23345000000,
+        31593000000,
+        2912000000,
+        11600000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 7.4,
+      "paidLeaveRate": 83.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0016",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00017",
+      "secCode": "0017",
+      "corporateNumber": null,
+      "name": "サンプルストア株式会社",
+      "nameKana": "サンプルストア",
+      "industry": "小売業",
+      "prefecture": "東京都",
+      "employees": 10427,
+      "averageAge": 45.7,
+      "averageTenureYears": 5.3,
+      "averageAnnualSalaryYen": 4220000,
+      "netIncomeHistory": [
+        1719000000,
+        28208000000,
+        11982000000,
+        17043000000,
+        45044000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 10,
+      "paidLeaveRate": 44.8,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0017",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00018",
+      "secCode": "0018",
+      "corporateNumber": null,
+      "name": "サンプルマート株式会社",
+      "nameKana": "サンプルマート",
+      "industry": "小売業",
+      "prefecture": "埼玉県",
+      "employees": 19075,
+      "averageAge": 39.9,
+      "averageTenureYears": 18.4,
+      "averageAnnualSalaryYen": 10490000,
+      "netIncomeHistory": [
+        18986000000,
+        25376000000,
+        37449000000,
+        48767000000,
+        6908000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 7.6,
+      "paidLeaveRate": 80.8,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0018",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00019",
+      "secCode": "0019",
+      "corporateNumber": null,
+      "name": "サンプル百貨店株式会社",
+      "nameKana": "サンプルヒャッカテン",
+      "industry": "小売業",
+      "prefecture": "大阪府",
+      "employees": 7150,
+      "averageAge": 44.2,
+      "averageTenureYears": 16.8,
+      "averageAnnualSalaryYen": 9010000,
+      "netIncomeHistory": [
+        46399000000,
+        28493000000,
+        -11668000000,
+        -9798000000,
+        -4059000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 25.5,
+      "paidLeaveRate": 58.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0019",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00020",
+      "secCode": "0020",
+      "corporateNumber": null,
+      "name": "サンプルショップ株式会社",
+      "nameKana": "サンプルショップ",
+      "industry": "小売業",
+      "prefecture": "福岡県",
+      "employees": 2481,
+      "averageAge": 37.5,
+      "averageTenureYears": 7.3,
+      "averageAnnualSalaryYen": 7090000,
+      "netIncomeHistory": [
+        -10482000000,
+        49449000000,
+        49381000000,
+        26147000000,
+        19429000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 35.6,
+      "paidLeaveRate": 37.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0020",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00021",
+      "secCode": "0021",
+      "corporateNumber": null,
+      "name": "サンプルリテール株式会社",
+      "nameKana": "サンプルリテール",
+      "industry": "小売業",
+      "prefecture": "愛知県",
+      "employees": 17296,
+      "averageAge": 37.5,
+      "averageTenureYears": 6,
+      "averageAnnualSalaryYen": 7690000,
+      "netIncomeHistory": [
+        31067000000,
+        3525000000,
+        10975000000,
+        16732000000,
+        13026000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 30.6,
+      "paidLeaveRate": 50.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0021",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00022",
+      "secCode": "0022",
+      "corporateNumber": null,
+      "name": "サンプルドラッグ株式会社",
+      "nameKana": "サンプルドラッグ",
+      "industry": "小売業",
+      "prefecture": "北海道",
+      "employees": 5215,
+      "averageAge": 32.4,
+      "averageTenureYears": 19.3,
+      "averageAnnualSalaryYen": 6260000,
+      "netIncomeHistory": [
+        261000000,
+        30892000000,
+        26837000000,
+        9075000000,
+        32390000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 15.4,
+      "paidLeaveRate": 32.7,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0022",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00023",
+      "secCode": "0023",
+      "corporateNumber": null,
+      "name": "サンプルフードマート株式会社",
+      "nameKana": null,
+      "industry": "小売業",
+      "prefecture": "宮城県",
+      "employees": 16606,
+      "averageAge": 31.6,
+      "averageTenureYears": 5.2,
+      "averageAnnualSalaryYen": null,
+      "netIncomeHistory": [
+        35497000000,
+        19702000000,
+        17473000000,
+        null,
+        36217000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 9.9,
+      "paidLeaveRate": 85.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0023",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00024",
+      "secCode": "0024",
+      "corporateNumber": null,
+      "name": "サンプルホーム株式会社",
+      "nameKana": "サンプルホーム",
+      "industry": "小売業",
+      "prefecture": "広島県",
+      "employees": 18546,
+      "averageAge": 40,
+      "averageTenureYears": 10.9,
+      "averageAnnualSalaryYen": 9610000,
+      "netIncomeHistory": [
+        17922000000,
+        47558000000,
+        25151000000,
+        10258000000,
+        45382000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 37,
+      "paidLeaveRate": 38.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0024",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00025",
+      "secCode": "0025",
+      "corporateNumber": null,
+      "name": "サンプル電機株式会社",
+      "nameKana": "サンプルデンキ",
+      "industry": "電気機器",
+      "prefecture": "大阪府",
+      "employees": 3452,
+      "averageAge": 34.3,
+      "averageTenureYears": 17.2,
+      "averageAnnualSalaryYen": 10180000,
+      "netIncomeHistory": [
+        13362000000,
+        46321000000,
+        22248000000,
+        135000000,
+        26088000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 8.1,
+      "paidLeaveRate": 82.1,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0025",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00026",
+      "secCode": "0026",
+      "corporateNumber": null,
+      "name": "サンプル電子株式会社",
+      "nameKana": "サンプルデンシ",
+      "industry": "電気機器",
+      "prefecture": "神奈川県",
+      "employees": 14421,
+      "averageAge": 35,
+      "averageTenureYears": 19.5,
+      "averageAnnualSalaryYen": 10860000,
+      "netIncomeHistory": [
+        16648000000,
+        26441000000,
+        28807000000,
+        46318000000,
+        9900000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 39.7,
+      "paidLeaveRate": 82,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0026",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00027",
+      "secCode": "0027",
+      "corporateNumber": null,
+      "name": "サンプル精機株式会社",
+      "nameKana": "サンプルセイキ",
+      "industry": "電気機器",
+      "prefecture": "愛知県",
+      "employees": 4382,
+      "averageAge": 37.9,
+      "averageTenureYears": 7.3,
+      "averageAnnualSalaryYen": 7020000,
+      "netIncomeHistory": [
+        1922000000,
+        6589000000,
+        25155000000,
+        15548000000,
+        15742000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 32.8,
+      "paidLeaveRate": 72.6,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0027",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00028",
+      "secCode": "0028",
+      "corporateNumber": null,
+      "name": "サンプル製作所株式会社",
+      "nameKana": "サンプルセイサクショ",
+      "industry": "電気機器",
+      "prefecture": "東京都",
+      "employees": 12014,
+      "averageAge": 40.9,
+      "averageTenureYears": 15.2,
+      "averageAnnualSalaryYen": 7990000,
+      "netIncomeHistory": [
+        14410000000,
+        46650000000,
+        48828000000,
+        37743000000,
+        49846000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 31.2,
+      "paidLeaveRate": 38.1,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0028",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00029",
+      "secCode": "0029",
+      "corporateNumber": null,
+      "name": "サンプルエレクトロニクス株式会社",
+      "nameKana": "サンプルエレクトロニクス",
+      "industry": "電気機器",
+      "prefecture": "福岡県",
+      "employees": 15640,
+      "averageAge": 44,
+      "averageTenureYears": 20,
+      "averageAnnualSalaryYen": 6590000,
+      "netIncomeHistory": [
+        -8551750000,
+        3685000000,
+        21096000000,
+        21846000000,
+        26816000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 31.4,
+      "paidLeaveRate": 38.6,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0029",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00030",
+      "secCode": "0030",
+      "corporateNumber": null,
+      "name": "サンプルテック株式会社",
+      "nameKana": "サンプルテック",
+      "industry": "電気機器",
+      "prefecture": "北海道",
+      "employees": 5070,
+      "averageAge": 33.4,
+      "averageTenureYears": 9.1,
+      "averageAnnualSalaryYen": 5960000,
+      "netIncomeHistory": [
+        18119000000,
+        19243000000,
+        34998000000,
+        9952000000,
+        30054000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": null,
+      "paidLeaveRate": null,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0030",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00031",
+      "secCode": "0031",
+      "corporateNumber": null,
+      "name": "サンプルオプティクス株式会社",
+      "nameKana": "サンプルオプティクス",
+      "industry": "電気機器",
+      "prefecture": "宮城県",
+      "employees": 16063,
+      "averageAge": 42.8,
+      "averageTenureYears": 11.4,
+      "averageAnnualSalaryYen": 10620000,
+      "netIncomeHistory": [
+        15677000000,
+        41943000000,
+        42477000000,
+        15145000000,
+        43809000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 16.9,
+      "paidLeaveRate": 86.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0031",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00032",
+      "secCode": "0032",
+      "corporateNumber": null,
+      "name": "サンプルダイナミクス株式会社",
+      "nameKana": "サンプルダイナミクス",
+      "industry": "電気機器",
+      "prefecture": "広島県",
+      "employees": 78,
+      "averageAge": 34,
+      "averageTenureYears": 7.6,
+      "averageAnnualSalaryYen": 5660000,
+      "netIncomeHistory": [
+        30845000000,
+        -828000000,
+        7798000000,
+        2659000000,
+        1415000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 10.3,
+      "paidLeaveRate": 41.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0032",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00033",
+      "secCode": "0033",
+      "corporateNumber": null,
+      "name": "サンプルサービス株式会社",
+      "nameKana": "サンプルサービス",
+      "industry": "サービス業",
+      "prefecture": "東京都",
+      "employees": 17274,
+      "averageAge": 45.1,
+      "averageTenureYears": 5.2,
+      "averageAnnualSalaryYen": 10990000,
+      "netIncomeHistory": [
+        4570000000,
+        10578000000,
+        22284000000,
+        45951000000,
+        37332000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 31,
+      "paidLeaveRate": 73.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0033",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00034",
+      "secCode": "0034",
+      "corporateNumber": null,
+      "name": "サンプルビジネスサポート株式会社",
+      "nameKana": "サンプルビジネスサポート",
+      "industry": "サービス業",
+      "prefecture": "大阪府",
+      "employees": 8195,
+      "averageAge": 44.2,
+      "averageTenureYears": 10.3,
+      "averageAnnualSalaryYen": 6440000,
+      "netIncomeHistory": [
+        15354000000,
+        27904000000,
+        2727000000,
+        6634000000,
+        45561000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 44.2,
+      "paidLeaveRate": 63.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0034",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00035",
+      "secCode": "0035",
+      "corporateNumber": null,
+      "name": "サンプルエージェンシー株式会社",
+      "nameKana": "サンプルエージェンシー",
+      "industry": "サービス業",
+      "prefecture": "愛知県",
+      "employees": 11945,
+      "averageAge": 31.6,
+      "averageTenureYears": 6.5,
+      "averageAnnualSalaryYen": 9180000,
+      "netIncomeHistory": [
+        10497000000,
+        -11371750000,
+        33612000000,
+        3563000000,
+        29417000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 15,
+      "paidLeaveRate": 56.6,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0035",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00036",
+      "secCode": "0036",
+      "corporateNumber": null,
+      "name": "サンプルケア株式会社",
+      "nameKana": "サンプルケア",
+      "industry": "サービス業",
+      "prefecture": "福岡県",
+      "employees": 15412,
+      "averageAge": 45.7,
+      "averageTenureYears": 14.1,
+      "averageAnnualSalaryYen": 10130000,
+      "netIncomeHistory": [
+        -5034750000,
+        13063000000,
+        37545000000,
+        47332000000,
+        20097000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 11.3,
+      "paidLeaveRate": 63.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0036",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00037",
+      "secCode": "0037",
+      "corporateNumber": null,
+      "name": "サンプルパートナーズ株式会社",
+      "nameKana": "サンプルパートナーズ",
+      "industry": "サービス業",
+      "prefecture": "神奈川県",
+      "employees": 2561,
+      "averageAge": 39,
+      "averageTenureYears": 14.4,
+      "averageAnnualSalaryYen": 10800000,
+      "netIncomeHistory": [
+        31158000000,
+        2317000000,
+        5653000000,
+        28440000000,
+        38522000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 7.5,
+      "paidLeaveRate": 89.3,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0037",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00038",
+      "secCode": "0038",
+      "corporateNumber": null,
+      "name": "サンプルスタッフィング株式会社",
+      "nameKana": "サンプルスタッフィング",
+      "industry": "サービス業",
+      "prefecture": "大阪府",
+      "employees": 3080,
+      "averageAge": 32.4,
+      "averageTenureYears": 12.6,
+      "averageAnnualSalaryYen": 4020000,
+      "netIncomeHistory": [
+        32248000000,
+        37571000000,
+        42136000000,
+        1740000000,
+        44007000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 35.5,
+      "paidLeaveRate": 58.7,
+      "violations": [
+        {
+          "publishedDate": "2026-03-18",
+          "bureau": "大阪労働局",
+          "law": "労働基準法第36条",
+          "summary": "（架空）36協定に関する違反の事例"
+        },
+        {
+          "publishedDate": "2026-09-02",
+          "bureau": "大阪労働局",
+          "law": "労働基準法第37条",
+          "summary": "（架空）割増賃金の未払いに関する違反の事例"
+        }
+      ],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0038",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00039",
+      "secCode": "0039",
+      "corporateNumber": null,
+      "name": "サンプルメンテナンス株式会社",
+      "nameKana": "サンプルメンテナンス",
+      "industry": "サービス業",
+      "prefecture": "宮城県",
+      "employees": 18017,
+      "averageAge": 33,
+      "averageTenureYears": 9.4,
+      "averageAnnualSalaryYen": 9910000,
+      "netIncomeHistory": [
+        -9075750000,
+        -5815000000,
+        3659000000,
+        48028000000,
+        44331000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 6.9,
+      "paidLeaveRate": 59.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0039",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00040",
+      "secCode": "0040",
+      "corporateNumber": null,
+      "name": "サンプルヒューマン株式会社",
+      "nameKana": "サンプルヒューマン",
+      "industry": "サービス業",
+      "prefecture": "埼玉県",
+      "employees": 19533,
+      "averageAge": 26,
+      "averageTenureYears": 1.9,
+      "averageAnnualSalaryYen": 6610000,
+      "netIncomeHistory": [
+        -8076500000,
+        21750000000,
+        41418000000,
+        14742000000,
+        23995000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 17.8,
+      "paidLeaveRate": 59.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0040",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00041",
+      "secCode": "0041",
+      "corporateNumber": null,
+      "name": "サンプル銀行株式会社",
+      "nameKana": "サンプルギンコウ",
+      "industry": "銀行業",
+      "prefecture": "東京都",
+      "employees": 13033,
+      "averageAge": 32.4,
+      "averageTenureYears": 19.5,
+      "averageAnnualSalaryYen": 10980000,
+      "netIncomeHistory": [
+        7492000000,
+        27768000000,
+        43827000000,
+        48740000000,
+        1578000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 7.4,
+      "paidLeaveRate": 88.6,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0041",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00042",
+      "secCode": "0042",
+      "corporateNumber": null,
+      "name": "サンプルフィナンシャル株式会社",
+      "nameKana": "サンプルフィナンシャル",
+      "industry": "銀行業",
+      "prefecture": "大阪府",
+      "employees": 4765,
+      "averageAge": 32,
+      "averageTenureYears": 8.1,
+      "averageAnnualSalaryYen": 5300000,
+      "netIncomeHistory": [
+        -579250000,
+        41365000000,
+        49264000000,
+        7033000000,
+        17241000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 13.2,
+      "paidLeaveRate": 73,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0042",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00043",
+      "secCode": "0043",
+      "corporateNumber": null,
+      "name": "サンプルホールディングス株式会社",
+      "nameKana": "サンプルホールディングス",
+      "industry": "銀行業",
+      "prefecture": "愛知県",
+      "employees": 2970,
+      "averageAge": 42.5,
+      "averageTenureYears": 12.7,
+      "averageAnnualSalaryYen": 6400000,
+      "netIncomeHistory": [
+        2880000000,
+        2081000000,
+        44389000000,
+        8946000000,
+        25042000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 23,
+      "paidLeaveRate": 76.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0043",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00044",
+      "secCode": "0044",
+      "corporateNumber": null,
+      "name": "サンプル信用株式会社",
+      "nameKana": "サンプルシンヨウ",
+      "industry": "銀行業",
+      "prefecture": "福岡県",
+      "employees": 11566,
+      "averageAge": 44.5,
+      "averageTenureYears": 17.6,
+      "averageAnnualSalaryYen": 7100000,
+      "netIncomeHistory": [
+        9276000000,
+        -2030750000,
+        14134000000,
+        10344000000,
+        25311000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 10.9,
+      "paidLeaveRate": 60.6,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0044",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00045",
+      "secCode": "0045",
+      "corporateNumber": null,
+      "name": "サンプルリース株式会社",
+      "nameKana": "サンプルリース",
+      "industry": "銀行業",
+      "prefecture": "北海道",
+      "employees": 11527,
+      "averageAge": 38.8,
+      "averageTenureYears": 5.5,
+      "averageAnnualSalaryYen": 8470000,
+      "netIncomeHistory": [
+        46187000000,
+        -3501250000,
+        7581000000,
+        14115000000,
+        25128000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 11.3,
+      "paidLeaveRate": 47,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0045",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00046",
+      "secCode": "0046",
+      "corporateNumber": null,
+      "name": "サンプルクレジット株式会社",
+      "nameKana": "サンプルクレジット",
+      "industry": "銀行業",
+      "prefecture": "神奈川県",
+      "employees": 14341,
+      "averageAge": 35,
+      "averageTenureYears": 18.5,
+      "averageAnnualSalaryYen": 5590000,
+      "netIncomeHistory": [
+        4158000000,
+        41966000000,
+        -7309000000,
+        4410000000,
+        -14578000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 14.4,
+      "paidLeaveRate": 48.5,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0046",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00047",
+      "secCode": "0047",
+      "corporateNumber": null,
+      "name": "サンプルファンド株式会社",
+      "nameKana": "サンプルファンド",
+      "industry": "銀行業",
+      "prefecture": "広島県",
+      "employees": 19459,
+      "averageAge": 44.2,
+      "averageTenureYears": 4.2,
+      "averageAnnualSalaryYen": 10200000,
+      "netIncomeHistory": [
+        29743000000,
+        23304000000,
+        24025000000,
+        45753000000,
+        31989000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 36.4,
+      "paidLeaveRate": 88.1,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0047",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00048",
+      "secCode": "0048",
+      "corporateNumber": null,
+      "name": "サンプルキャピタル株式会社",
+      "nameKana": "サンプルキャピタル",
+      "industry": "銀行業",
+      "prefecture": "宮城県",
+      "employees": 16761,
+      "averageAge": 33.6,
+      "averageTenureYears": 17.6,
+      "averageAnnualSalaryYen": 4160000,
+      "netIncomeHistory": [
+        8864000000,
+        26914000000,
+        34880000000,
+        12769000000,
+        29285000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 44.9,
+      "paidLeaveRate": 67.5,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0048",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00049",
+      "secCode": "0049",
+      "corporateNumber": null,
+      "name": "サンプル化学工業株式会社",
+      "nameKana": "サンプルカガクコウギョウ",
+      "industry": "化学",
+      "prefecture": "大阪府",
+      "employees": 12723,
+      "averageAge": 45.8,
+      "averageTenureYears": 7.8,
+      "averageAnnualSalaryYen": 6900000,
+      "netIncomeHistory": [
+        45940000000,
+        6210000000,
+        49403000000,
+        726000000,
+        37812000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 25.8,
+      "paidLeaveRate": 43.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0049",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00050",
+      "secCode": "0050",
+      "corporateNumber": null,
+      "name": "サンプルケミカル株式会社",
+      "nameKana": "サンプルケミカル",
+      "industry": "化学",
+      "prefecture": "愛知県",
+      "employees": 14056,
+      "averageAge": 45.5,
+      "averageTenureYears": 17.4,
+      "averageAnnualSalaryYen": 6590000,
+      "netIncomeHistory": [
+        30770000000,
+        19128000000,
+        20860000000,
+        33770000000,
+        16127000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 42,
+      "paidLeaveRate": 80.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0050",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00051",
+      "secCode": "0051",
+      "corporateNumber": null,
+      "name": "サンプル薬品株式会社",
+      "nameKana": "サンプルヤクヒン",
+      "industry": "化学",
+      "prefecture": "東京都",
+      "employees": 12532,
+      "averageAge": 39.5,
+      "averageTenureYears": 14.7,
+      "averageAnnualSalaryYen": 10550000,
+      "netIncomeHistory": [
+        41289000000,
+        5069000000,
+        43807000000,
+        33166000000,
+        47907000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 6.8,
+      "paidLeaveRate": 84.2,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0051",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00052",
+      "secCode": "0052",
+      "corporateNumber": null,
+      "name": "サンプル材料株式会社",
+      "nameKana": "サンプルザイリョウ",
+      "industry": "化学",
+      "prefecture": "福岡県",
+      "employees": 1052,
+      "averageAge": 43,
+      "averageTenureYears": 15.3,
+      "averageAnnualSalaryYen": 6350000,
+      "netIncomeHistory": [
+        -8941500000,
+        40012000000,
+        18053000000,
+        14224000000,
+        22740000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 19.2,
+      "paidLeaveRate": 62.8,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0052",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00053",
+      "secCode": "0053",
+      "corporateNumber": null,
+      "name": "サンプル樹脂株式会社",
+      "nameKana": "サンプルジュシ",
+      "industry": "化学",
+      "prefecture": "北海道",
+      "employees": 8308,
+      "averageAge": 45.8,
+      "averageTenureYears": 18.5,
+      "averageAnnualSalaryYen": 9810000,
+      "netIncomeHistory": [
+        -5695250000,
+        35006000000,
+        40099000000,
+        23294000000,
+        628000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 32.7,
+      "paidLeaveRate": 49,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0053",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00054",
+      "secCode": "0054",
+      "corporateNumber": null,
+      "name": "サンプルファイン株式会社",
+      "nameKana": "サンプルファイン",
+      "industry": "化学",
+      "prefecture": "神奈川県",
+      "employees": 393,
+      "averageAge": 38.5,
+      "averageTenureYears": 13.9,
+      "averageAnnualSalaryYen": 6960000,
+      "netIncomeHistory": [
+        19232000000,
+        -6014500000,
+        37170000000,
+        18405000000,
+        42766000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 18.3,
+      "paidLeaveRate": 45.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0054",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00055",
+      "secCode": "0055",
+      "corporateNumber": null,
+      "name": "サンプル建設株式会社",
+      "nameKana": "サンプルケンセツ",
+      "industry": "建設業",
+      "prefecture": "東京都",
+      "employees": 5136,
+      "averageAge": 44,
+      "averageTenureYears": 20,
+      "averageAnnualSalaryYen": 5860000,
+      "netIncomeHistory": [
+        2341000000,
+        28286000000,
+        47950000000,
+        34056000000,
+        45577000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 39.2,
+      "paidLeaveRate": 86,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0055",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00056",
+      "secCode": "0056",
+      "corporateNumber": null,
+      "name": "サンプル工務店株式会社",
+      "nameKana": "サンプルコウムテン",
+      "industry": "建設業",
+      "prefecture": "埼玉県",
+      "employees": 13155,
+      "averageAge": 34.2,
+      "averageTenureYears": 14.2,
+      "averageAnnualSalaryYen": 6610000,
+      "netIncomeHistory": [
+        46968000000,
+        6211000000,
+        11424000000,
+        37159000000,
+        42585000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 5.3,
+      "paidLeaveRate": 61.5,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0056",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00057",
+      "secCode": "0057",
+      "corporateNumber": null,
+      "name": "サンプル土木株式会社",
+      "nameKana": "サンプルドボク",
+      "industry": "建設業",
+      "prefecture": "宮城県",
+      "employees": 11670,
+      "averageAge": 35.9,
+      "averageTenureYears": 18.3,
+      "averageAnnualSalaryYen": 10670000,
+      "netIncomeHistory": [
+        -8154000000,
+        16604000000,
+        46919000000,
+        44268000000,
+        25961000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 20.3,
+      "paidLeaveRate": 35.1,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0057",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00058",
+      "secCode": "0058",
+      "corporateNumber": null,
+      "name": "サンプル組立株式会社",
+      "nameKana": "サンプルクミタテ",
+      "industry": "建設業",
+      "prefecture": "広島県",
+      "employees": 9442,
+      "averageAge": 40.3,
+      "averageTenureYears": 19.2,
+      "averageAnnualSalaryYen": 7050000,
+      "netIncomeHistory": [
+        45320000000,
+        34890000000,
+        10282000000,
+        33215000000,
+        40093000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 9.3,
+      "paidLeaveRate": 60.9,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0058",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00059",
+      "secCode": "0059",
+      "corporateNumber": null,
+      "name": "サンプルハウジング株式会社",
+      "nameKana": "サンプルハウジング",
+      "industry": "建設業",
+      "prefecture": "福岡県",
+      "employees": 8686,
+      "averageAge": 35,
+      "averageTenureYears": 19.8,
+      "averageAnnualSalaryYen": 8410000,
+      "netIncomeHistory": [
+        -1656000000,
+        9415000000,
+        35399000000,
+        15216000000,
+        3009000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 28.6,
+      "paidLeaveRate": 35.4,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0059",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    },
+    {
+      "edinetCode": "X00060",
+      "secCode": "0060",
+      "corporateNumber": null,
+      "name": "サンプルビルド株式会社",
+      "nameKana": "サンプルビルド",
+      "industry": "建設業",
+      "prefecture": "北海道",
+      "employees": 15796,
+      "averageAge": 40,
+      "averageTenureYears": 8.2,
+      "averageAnnualSalaryYen": 10470000,
+      "netIncomeHistory": [
+        32432000000,
+        4505000000,
+        13766000000,
+        23849000000,
+        23361000000
+      ],
+      "goingConcernNote": false,
+      "overtimeHoursPerMonth": 5,
+      "paidLeaveRate": 61.8,
+      "violations": [],
+      "sources": {
+        "edinet": {
+          "docId": "SMOCK0060",
+          "periodEnd": "2026-03-31"
+        },
+        "gbiz": {
+          "fetchedAt": "2026-12-01"
+        }
+      }
+    }
+  ]
+}
