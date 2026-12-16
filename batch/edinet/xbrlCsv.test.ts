@@ -90,6 +90,18 @@ describe("extractFacts", () => {
     expect(extractFacts(toCsv(rows)).employees).toBe(1234);
   });
 
+  describe("平均年間給与の外れ値（100万円以上5000万円以下のみ採用）", () => {
+    const sal = (v: string) =>
+      extractFacts(toCsv([row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10"), row(`${P}AverageAnnualSalaryInformationAboutReportingCompanyInformationAboutEmployees`, "CurrentYearInstant", v)])).averageAnnualSalaryYen;
+    it("範囲外は null", () => {
+      for (const v of ["4950", "6132", "999999", "50000001", "60010000", "5247000000", "7567272000000"]) expect(sal(v)).toBeNull();
+    });
+    it("境界値は採用", () => {
+      expect(sal("1000000")).toBe(1000000);
+      expect(sal("50000000")).toBe(50000000);
+    });
+  });
+
   describe("連結従業員数", () => {
     it("連結（メンバーなし）と単体（NonConsolidatedMember）が両方あれば、メンバーなしを連結として取る", () => {
       const f = extractFacts(toCsv(consolidatedRows));
@@ -122,6 +134,13 @@ describe("extractFacts", () => {
 
     it("比率（0.888）を%（88.8）に直す", () => {
       expect(rate([row(el("AllEmployees", ART1), C, "0.888")])).toBe(88.8);
+    });
+    it("0以上500以下の範囲外（900%・10000%・負）は null", () => {
+      expect(rate([row(el("AllEmployees", ACT), C, "9")])).toBeNull();
+      expect(rate([row(el("AllEmployees", ACT), C, "100")])).toBeNull();
+      expect(rate([row(el("AllEmployees", ACT), C, "-0.1")])).toBeNull();
+      expect(rate([row(el("AllEmployees", ACT), C, "5")])).toBe(500);
+      expect(rate([row(el("AllEmployees", ACT), C, "0")])).toBe(0);
     });
     it("100%超の値も切らない", () => {
       expect(rate([row(el("AllEmployees", ACT), C, "1.25")])).toBe(125);
@@ -197,6 +216,36 @@ describe("extractFacts", () => {
       for (const text of ["該当事項はありません。", "<p>該当事項なし</p>", "  該当事項はございません。 "]) {
         expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", text)])).goingConcernNote).toBe(false);
       }
+    });
+    it("見出し付きの「該当事項はありません」は false（実データ）", () => {
+      for (const text of [
+        "(継続企業の前提に関する事項)該当事項はありません。 ",
+        "(継続企業の前提に関する事項)\u3000該当事項はありません。 ",
+        "(継続企業の前提に関する注記)該当事項はありません。\u3000",
+        "（継続企業の前提に関する事項）\u3000該当事項はありません。",
+        "<p>【継続企業の前提に関する注記】</p><p>該当事項はありません。</p>",
+        "(継続企業の前提に関する事項)",
+      ]) {
+        expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", text)])).goingConcernNote).toBe(false);
+      }
+    });
+    it("見出し付きで実際に疑義がある注記は true（アンジェスの例）", () => {
+      const text = "(継続企業の前提に関する事項)医薬品事業は、全ての開発投資を補うに足る収益は生じておりません。そのため、継続企業の前提に重要な疑義を生じさせるような状況が存在しております。このような環境のもと、…";
+      expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", text)])).goingConcernNote).toBe(true);
+    });
+    it("疑義を否定する文は false、判断できない文面も false", () => {
+      for (const text of [
+        "継続企業の前提に重要な疑義を生じさせるような事象又は状況は存在しておりません。",
+        "重要な不確実性は認められません。",
+        "当社は事業を継続しております。",
+      ]) {
+        expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", text)])).goingConcernNote).toBe(false);
+      }
+    });
+    it("連結が該当なしでも個別に疑義があれば true（どれか1つでも true）", () => {
+      expect(
+        extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", "該当事項はありません。"), row(NOTE_N, "CurrentYearDuration", "重要な不確実性が存在しております。")])).goingConcernNote,
+      ).toBe(true);
     });
     it("事業等のリスク欄のテキストは判定に使わない（該当事項なし・認められない・疑義の記載があっても false）", () => {
       for (const text of ["該当事項はありません。", "継続企業の前提に重要な疑義を生じさせるような事象又は状況は認められません。", "重要な疑義を生じさせるような状況が存在しております。"]) {

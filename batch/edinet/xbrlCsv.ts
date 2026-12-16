@@ -98,13 +98,33 @@ function yearsWithMonths(facts: Facts, yearsEl: string, monthsEl: string, contex
   return months === null ? years : years + months / 12;
 }
 
-/** タグと空白を除いて中身があるか */
-/** 注記本文が「該当事項はありません」等だけのとき（＝注記なし）にマッチする */
-const NO_NOTE_TEXT = /^該当事項(は)?(ありません|ございません|なし)[。．.]?$/;
+/** 平均年間給与として採用する範囲（円）。範囲外は単位誤り等とみなして null */
+export const SALARY_MIN_YEN = 1_000_000;
+export const SALARY_MAX_YEN = 50_000_000;
+/** 男性育休取得率として採用する範囲（%）。制度上100%超もありうるので上限は緩め */
+export const LEAVE_RATE_MIN_PERCENT = 0;
+export const LEAVE_RATE_MAX_PERCENT = 500;
 
-function hasContent(text: string): boolean {
-  const body = text.replace(/<[^>]*>/g, "").replace(/[\s\u3000]+/g, "");
-  return body !== "" && !NO_NOTE_TEXT.test(body);
+function inRange(v: number | null, min: number, max: number): number | null {
+  return v !== null && v >= min && v <= max ? v : null;
+}
+
+const HEADING = /^(\([^()]*\)|（[^（）]*）|【[^【】]*】|\[[^\[\]]*\])/;
+const NEGATION = /存在しておりません|存在しません|ありません|認められません|生じておりません|該当しません/;
+
+/**
+ * 注記 TextBlock が「継続企業の前提に重要な疑義がある」旨を述べているか。
+ * 誤って不利な表示をしないため、判断できない文面は false。
+ */
+function hasGoingConcernDoubt(text: string): boolean {
+  let body = text.replace(/<[^>]*>/g, "").normalize("NFKC").replace(/\s+/g, "");
+  for (let m = HEADING.exec(body); m; m = HEADING.exec(body)) body = body.slice(m[0].length);
+  if (body === "" || body.startsWith("該当事項")) return false;
+  if (!/重要な疑義|重要な不確実性/.test(body)) return false;
+  return body
+    .split("。")
+    .filter((sentence) => /重要な疑義|重要な不確実性/.test(sentence))
+    .every((sentence) => !NEGATION.test(sentence));
 }
 
 export function extractFacts(csvText: string): EdinetFacts {
@@ -150,18 +170,18 @@ export function extractFacts(csvText: string): EdinetFacts {
   const employees = num(facts, EL.employees, reportingCtx);
   const averageAge = yearsWithMonths(facts, EL.age, EL.ageMonths, [instant + NON_CONSOL, instant]);
   const averageTenureYears = yearsWithMonths(facts, EL.tenure, EL.tenureMonths, [instant + NON_CONSOL, instant]);
-  const averageAnnualSalaryYen = num(facts, EL.salary, [instant + NON_CONSOL, instant]);
+  const averageAnnualSalaryYen = inRange(num(facts, EL.salary, [instant + NON_CONSOL, instant]), SALARY_MIN_YEN, SALARY_MAX_YEN);
 
   // 連結従業員数：単体（NonConsolidatedMember）と連結（メンバーなし）が両方ある場合のみ、メンバーなしを連結とみなす
   const consolidatedEmployees = num(facts, EL.employees, [instant + NON_CONSOL]) !== null ? num(facts, EL.employees, [instant]) : null;
 
-  // 男性育休取得率: XBRL の値は比率（0.888）なので 100 倍して%にする（浮動小数誤差は丸める。100%超も切らない）
+  // 男性育休取得率: XBRL の値は比率（0.888）なので 100 倍して%にする（浮動小数誤差は丸める。100%超も切らないが、範囲外の外れ値は null）
   let maleParentalLeaveRate: number | null = null;
   leave: for (const who of LEAVE_WORKERS) {
     for (const method of LEAVE_METHODS) {
       const ratio = num(facts, who + method + LEAVE_TAIL, [instant + NON_CONSOL, instant]);
       if (ratio !== null) {
-        maleParentalLeaveRate = Math.round(ratio * 100 * 1e6) / 1e6;
+        maleParentalLeaveRate = inRange(Math.round(ratio * 100 * 1e6) / 1e6, LEAVE_RATE_MIN_PERCENT, LEAVE_RATE_MAX_PERCENT);
         break leave;
       }
     }
@@ -178,7 +198,7 @@ export function extractFacts(csvText: string): EdinetFacts {
   if (gotAnything) {
     goingConcernNote = GC_NOTE_ELEMENTS.some((e) => {
       const m = facts.get(e);
-      return m !== undefined && [...m.values()].some(hasContent);
+      return m !== undefined && [...m.values()].some(hasGoingConcernDoubt);
     });
   }
 

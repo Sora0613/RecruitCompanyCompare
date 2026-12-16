@@ -28,7 +28,7 @@ export function buildDataset(input: BuildInput): Dataset {
   const violations = input.mhlw
     ? matchViolations(
         input.mhlw.cases,
-        input.codelist.map((e) => ({ edinetCode: e.edinetCode, name: e.name })),
+        input.codelist.map((e) => ({ edinetCode: e.edinetCode, name: e.name, prefecture: prefectures.get(e.edinetCode) ?? null })),
       )
     : new Map();
 

@@ -10,13 +10,13 @@ const PREFECTURES = [
   "熊本県", "大分県", "宮崎県", "鹿児島県", "沖縄県",
 ] as const;
 
-/** 社名の照合用正規化：NFKC → 法人格の除去 → 空白除去 → 小文字化 */
+/** 社名の照合用正規化：NFKC → 法人格の除去 → 前後の空白除去（内部の空白は1つに畳む）。大文字小文字は区別する */
 export function normalizeCompanyName(name: string): string {
   return name
     .normalize("NFKC")
     .replace(/株式会社|有限会社|合同会社|\(株\)|\(有\)|\(合\)/g, "")
-    .replace(/\s+/g, "")
-    .toLowerCase();
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export function extractPrefecture(address: string): string | null {

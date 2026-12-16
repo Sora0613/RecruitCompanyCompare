@@ -221,7 +221,7 @@ describe("会社をさがす", () => {
     expect(screen.getByText("所在地：大阪府大阪市（架空）")).toBeInTheDocument();
     expect(screen.getAllByText(/所在地：/)).toHaveLength(1);
     expect(
-      screen.getByText(/事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください/),
+      screen.getByText(/社名が一致し、所在地が本社と同じ都道府県であるか、事業場名から当社の拠点と確認できる事案のみ表示しています。そのため、該当する事案がすべて表示されているとは限りません。/),
     ).toBeInTheDocument();
     expect(screen.getByTestId("verdict")).toHaveTextContent("確認事項あり");
     // 日付順（新しい順）

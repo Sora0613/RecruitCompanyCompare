@@ -8,7 +8,10 @@ describe("normalizeCompanyName", () => {
     ["田中石灰工業（株）", "田中石灰工業"],
     ["㈱イーグル", "イーグル"],
     ["（有）中川基礎工業", "中川基礎工業"],
-    ["ＡＢＣ　Ｈｏｌｄｉｎｇｓ 株式会社", "abcholdings"],
+    ["ＡＢＣ　Ｈｏｌｄｉｎｇｓ 株式会社", "ABC Holdings"],
+    ["（株）ＮＥＸＴ ＯＮＥ", "NEXT ONE"],
+    ["株式会社ＮｅｘＴｏｎｅ", "NexTone"],
+    ["Ａ　　Ｂ　株式会社", "A B"],
   ])("%s -> %s", (input, expected) => {
     expect(normalizeCompanyName(input)).toBe(expected);
   });

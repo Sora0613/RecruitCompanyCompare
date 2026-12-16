@@ -1,10 +1,9 @@
-// 公表事案と上場企業の照合。
-//  - 事案名の社名（正規化後）が会社名と完全一致、または
-//  - 事案名が「会社名＋空白や区切り＋事業場名」（例「○○ 東京支店」「○○(株)△△工場」）の形。
-// 所在地・都道府県は条件にしない（本社と別県の支店・工場の事案を拾うため）。
-// 会社名（正規化後）が3文字以下の場合は誤爆を避けるため完全一致のみ。
+// 公表事案と上場企業の照合（同名の別会社の可能性が残るものは紐づけない）。
+//  (a) 正規化社名が完全一致し、事案の所在地の都道府県が会社の本社都道府県と一致
+//  (b) 事案名が「会社名＋区切り＋事業場名」で、事業場名が拠点を表す語（工場・支店など）で終わる（別県でも可）
+// 会社名（正規化後）が3文字以下の場合は (b) を使わない。本社都道府県が null の会社は (b) のみ。
 import type { Violation } from "../../src/core/types";
-import { normalizeCompanyName } from "../normalize";
+import { extractPrefecture, normalizeCompanyName } from "../normalize";
 import type { MhlwCase } from "./parse";
 
 export type { MhlwCase };
@@ -12,10 +11,15 @@ export type { MhlwCase };
 export interface MatchTarget {
   edinetCode: string;
   name: string;
+  /** 本社の都道府県（不明は null） */
+  prefecture: string | null;
 }
 
 /** 事業場名付きの照合を許す会社名（正規化後）の最小文字数。これ以下は完全一致のみ */
 const MIN_NAME_LENGTH_FOR_BRANCH_MATCH = 4;
+
+/** 事業場名の末尾（拠点を表す語） */
+const BRANCH_SUFFIX = /(工場|支店|営業所|事業所|事業場|作業所|出張所|センター|製作所|製造所|研究所|倉庫|店)$/;
 
 const CORP_FORM_SUFFIX = /(株式会社|有限会社|合同会社|\(株\)|\(有\)|\(合\))$/;
 const SEPARATOR = /[\s　/・、,\-－]/;
@@ -28,6 +32,7 @@ function splitCandidates(rawName: string): string[] {
     const head = s.slice(0, i);
     const rest = s.slice(i).replace(/^[\s　/・、,\-－]+/, "");
     if (rest === "") continue;
+    if (!BRANCH_SUFFIX.test(rest)) continue;
     if (SEPARATOR.test(s[i]!) || CORP_FORM_SUFFIX.test(head)) out.push(head);
   }
   return out;
@@ -47,7 +52,12 @@ export function matchViolations(cases: MhlwCase[], targets: MatchTarget[]): Map<
   const seen = new Set<string>();
   for (const c of cases) {
     const found = new Map<string, MatchTarget>();
-    for (const t of byName.get(normalizeCompanyName(c.name)) ?? []) found.set(t.edinetCode, t);
+    const casePref = extractPrefecture(c.location);
+    if (casePref) {
+      for (const t of byName.get(normalizeCompanyName(c.name)) ?? []) {
+        if (t.prefecture === casePref) found.set(t.edinetCode, t);
+      }
+    }
     for (const head of splitCandidates(c.name)) {
       const key = normalizeCompanyName(head);
       if (key.length < MIN_NAME_LENGTH_FOR_BRANCH_MATCH) continue;

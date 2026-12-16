@@ -94,10 +94,12 @@ describe("buildDataset", () => {
     expect(d.companies[0]!.sources.gbiz).toEqual({ fetchedAt: "2026-12-16" });
   });
 
-  it("公表事案は所在地に関係なく社名で照合する（別県の事案も付く）", () => {
-    const d = buildDataset(base({ gbiz: new Map([["E1", { prefecture: "大阪府" }]]) }));
-    expect(d.companies[0]!.violations).toHaveLength(1);
-    expect(d.companies[0]!.violations[0]!.location).toBe("東京都千代田区");
+  it("公表事案は本社と同じ都道府県の同名企業にだけ付く", () => {
+    const same = buildDataset(base({ gbiz: new Map([["E1", { prefecture: "東京都" }]]) }));
+    expect(same.companies[0]!.violations).toHaveLength(1);
+    expect(same.companies[0]!.violations[0]!.location).toBe("東京都千代田区");
+    const other = buildDataset(base({ gbiz: new Map([["E1", { prefecture: "大阪府" }]]) }));
+    expect(other.companies[0]!.violations).toHaveLength(0);
   });
 
   it("証券コード順に並べる", () => {
