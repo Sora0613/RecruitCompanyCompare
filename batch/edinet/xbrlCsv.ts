@@ -26,6 +26,9 @@ export interface EdinetFacts {
   goingConcernNote: boolean | null;
 }
 
+/** 抽出元の書類。届出書は最新期が Prior1Year（Current が無い）。サンプルインスタンス jpcrp020000-srs で確認 */
+export type FactsDocType = "annualReport" | "registrationStatement";
+
 export function decodeUtf16Csv(bytes: Uint8Array): string {
   let start = 0;
   if (bytes.length >= 2 && bytes[0] === 0xff && bytes[1] === 0xfe) start = 2;
@@ -33,7 +36,10 @@ export function decodeUtf16Csv(bytes: Uint8Array): string {
 }
 
 const NON_CONSOL = "_NonConsolidatedMember";
-const PERIODS = ["Prior4Year", "Prior3Year", "Prior2Year", "Prior1Year", "CurrentYear"] as const;
+const PERIODS_BY_DOC = {
+  annualReport: ["Prior4Year", "Prior3Year", "Prior2Year", "Prior1Year", "CurrentYear"],
+  registrationStatement: ["Prior5Year", "Prior4Year", "Prior3Year", "Prior2Year", "Prior1Year"],
+} as const;
 
 /** 連結の当期純利益（親会社株主に帰属）。会計基準ごとに要素名が異なる */
 const CONSOLIDATED_NET_INCOME = [
@@ -64,6 +70,8 @@ const LEAVE_METHODS = [
   "CalculatedBasedOnProvisionsOfArticle714Item2OfOrdinanceForEnforcementOfActOnChildcareLeaveCaregiverLeaveAndOtherMeasuresForTheWelfareOfWorkersCaringForChildrenOrOtherFamilyMembers",
 ];
 const LEAVE_TAIL = "RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany";
+/** 拡張要素の表記ゆれ（"WomenS"）を標準の表記に直す */
+const normalizeLeaveName = (name: string) => name.replace("WomenSActive", "WomensActive");
 
 /** 継続企業の前提に関する注記（財務諸表の注記。連結・個別）。注記がある会社だけが出力する要素 */
 const GC_NOTE_ELEMENTS = [
@@ -127,7 +135,9 @@ function hasGoingConcernDoubt(text: string): boolean {
     .every((sentence) => !NEGATION.test(sentence));
 }
 
-export function extractFacts(csvText: string): EdinetFacts {
+export function extractFacts(csvText: string, docType: FactsDocType = "annualReport"): EdinetFacts {
+  const PERIODS = PERIODS_BY_DOC[docType];
+  const latest = docType === "annualReport" ? "CurrentYear" : "Prior1Year";
   const rows = parseDelimited(csvText, "\t");
   const header = rows[0] ?? [];
   const iId = header.indexOf("要素ID");
@@ -165,7 +175,7 @@ export function extractFacts(csvText: string): EdinetFacts {
   });
 
   // 提出会社の従業員の状況。連結を作成する会社は NonConsolidatedMember が提出会社単体
-  const instant = "CurrentYearInstant";
+  const instant = `${latest}Instant`;
   const reportingCtx = consolidatedFound ? [instant + NON_CONSOL] : [instant + NON_CONSOL, instant];
   const employees = num(facts, EL.employees, reportingCtx);
   const averageAge = yearsWithMonths(facts, EL.age, EL.ageMonths, [instant + NON_CONSOL, instant]);
@@ -174,6 +184,23 @@ export function extractFacts(csvText: string): EdinetFacts {
 
   // 連結従業員数：単体（NonConsolidatedMember）と連結（メンバーなし）が両方ある場合のみ、メンバーなしを連結とみなす
   const consolidatedEmployees = num(facts, EL.employees, [instant + NON_CONSOL]) !== null ? num(facts, EL.employees, [instant]) : null;
+
+  // 男性育休取得率（標準要素が無いとき、提出会社独自の拡張要素へフォールバック）:
+  // 全労働者 → 正規雇用 の順（算出方法の優先順は標準と同じ、算出方法なしの名前は最後）。
+  // 職種別・雇用区分別・連結子会社の指標は代表値が決められないので使わない。
+  const leaveExtension = (): number | null => {
+    const byNormalized = new Map<string, string>();
+    for (const k of facts.keys()) if (k.endsWith(LEAVE_TAIL)) byNormalized.set(normalizeLeaveName(k), k);
+    for (const who of LEAVE_WORKERS) {
+      for (const method of [...LEAVE_METHODS, ""]) {
+        const orig = byNormalized.get(who + method + LEAVE_TAIL);
+        if (orig === undefined) continue;
+        const ratio = num(facts, orig, [instant + NON_CONSOL, instant]);
+        if (ratio !== null) return ratio;
+      }
+    }
+    return null;
+  };
 
   // 男性育休取得率: XBRL の値は比率（0.888）なので 100 倍して%にする（浮動小数誤差は丸める。100%超も切らないが、範囲外の外れ値は null）
   let maleParentalLeaveRate: number | null = null;
@@ -187,6 +214,11 @@ export function extractFacts(csvText: string): EdinetFacts {
     }
   }
 
+  if (maleParentalLeaveRate === null) {
+    const ratio = leaveExtension();
+    if (ratio !== null) maleParentalLeaveRate = inRange(Math.round(ratio * 100 * 1e6) / 1e6, LEAVE_RATE_MIN_PERCENT, LEAVE_RATE_MAX_PERCENT);
+  }
+
   const gotAnything =
     [employees, averageAge, averageTenureYears, averageAnnualSalaryYen].some((v) => v !== null) ||
     netIncomeHistory.some((v) => v !== null);
@@ -195,7 +227,8 @@ export function extractFacts(csvText: string): EdinetFacts {
   // 継続企業の前提に関する注記が存在し中身があれば true、要素がなければ false（注記なし）。
   // 事業等のリスク欄のテキストは誤検出が多いので使わない。
   let goingConcernNote: boolean | null = null;
-  if (gotAnything) {
+  // 届出書は注記の構成が有報と異なる可能性を確認できていないので判定しない（null）。
+  if (gotAnything && docType === "annualReport") {
     goingConcernNote = GC_NOTE_ELEMENTS.some((e) => {
       const m = facts.get(e);
       return m !== undefined && [...m.values()].some(hasGoingConcernDoubt);

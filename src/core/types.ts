@@ -16,8 +16,11 @@ export interface Violation {
 }
 
 export interface SourceInfo {
-  /** EDINET: 有価証券報告書の書類管理番号と対象期間 */
-  edinet?: { docId: string; periodEnd: string };
+  /**
+   * EDINET: 書類管理番号と対象期間。docType 省略時は有価証券報告書。
+   * registrationStatement（有価証券届出書）のとき periodEnd は決算期末ではなく提出日。
+   */
+  edinet?: { docId: string; periodEnd: string; docType?: "annualReport" | "registrationStatement" };
   /** gBizINFO の取得日 YYYY-MM-DD（現状は本社所在地＝都道府県の補完にのみ使用） */
   gbiz?: { fetchedAt: string };
 }

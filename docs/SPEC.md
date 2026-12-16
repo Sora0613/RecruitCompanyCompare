@@ -29,7 +29,7 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 | 項目 | 取得元 |
 |---|---|
 | 会社一覧・証券コード・法人番号・業種・読み・所在地 | EDINET コードリスト（上場区分が「上場」・内国法人のみ）。証券コードは5桁かつ末尾0のときだけ先頭4桁にする |
-| 従業員数（提出会社単体）・連結従業員数・平均年齢・平均勤続年数・平均年間給与・純利益推移・GC注記・男性育休取得率 | EDINET API v2 の有価証券報告書（docTypeCode=120）CSV、会社ごとに直近のもの |
+| 従業員数（提出会社単体）・連結従業員数・平均年齢・平均勤続年数・平均年間給与・純利益推移・GC注記・男性育休取得率 | EDINET API v2 の有価証券報告書（docTypeCode=120）CSV、会社ごとに直近のもの。有報が収集期間内に1件もない会社（新規上場・株式移転の持株会社など）だけ、有価証券届出書（docTypeCode=030）の最新で代替し、`sources.edinet.docType` を `registrationStatement` にする |
 | 都道府県 | コードリストの所在地に含まれていればそれ、なければ gBizINFO の基本情報（`/v2/hojin/{法人番号}`）の `location`（本社所在地）で補完。**gBizINFO の用途はこれのみ** |
 | 法令違反の公表事案 | 厚生労働省「労働基準関係法令違反に係る公表事案」最新PDF |
 
@@ -42,6 +42,8 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 
 - 連結従業員数：`NumberOfEmployees` の `CurrentYearInstant`（連結）。単体（`CurrentYearInstant_NonConsolidatedMember`）も存在するときだけ連結とみなし、連結を作成しない会社は null。持株会社は提出会社単体の従業員数が少ないため、規模の判定は連結を優先する。
 - 男性育休取得率（提出会社の指標、0〜100の%）：要素 `<労働者区分><算出方法>RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany`、コンテキスト `CurrentYearInstant_NonConsolidatedMember`（なければ `CurrentYearInstant`）、単位は比率（`pure`、0.888 = 88.8%）で、100倍して%にする（100%超も切らない）。複数の版があるため優先順位を固定：労働者区分は全労働者 → 正規雇用（非正規雇用は使わない）を先に見て、その中で算出方法は女性活躍推進法 → 育介法施行規則71条の6第1号 → 同第2号の順に最初に値があるもの。連結子会社の指標は使わない。開示がなければ null。出典：タクソノミ要素一覧 1e_ElementList.xlsx、サンプルインスタンス jpcrp030000-asr。
+- 男性育休取得率の拡張要素フォールバック：標準要素が取れないときだけ、提出会社独自の拡張要素（ローカル名が `…RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany` で終わり、コンテキストが `CurrentYearInstant_NonConsolidatedMember` か `CurrentYearInstant`）を見る。名前の先頭が `AllEmployees` → `RegularEmployees` の順（算出方法は標準と同じ優先順で、算出方法なしの名前は最後）。`WomenS`／`Womens` の表記ゆれは同一視。職種別・雇用区分別（CareerTrack・Technical・Managers・PartTime など）しかない会社、連結子会社の指標（`…MetricsOfConsolidatedSubsidiaries`）、`Row〇Member` のコンテキストは使わず null。範囲チェックは同じ。
+- 有価証券届出書（jpcrp020000-srs）：CSV は ZIP 内のファイル名 `jpcrp020000-srs` を選ぶ（有報は `jpcrp030000-asr`、監査報告書 `jpaud` は除外）。書類一覧には対象期間がないため `periodEnd` には提出日を入れる。最新期は `Prior1Year…`（`CurrentYear` が無い）として読み、純利益は Prior5〜Prior1 の5期。継続企業の前提の判定は行わず null。主要項目（従業員数・平均年齢・勤続・給与・純利益）が1つも取れない届出書は採用しない。出典：書類種別コード表（API仕様書 ESE140206）、サンプルインスタンス 1h-1_Sample.zip のファイル名・要素。
 - 残業時間・年間休日・有給取得率は扱わない：公的な一括データに信頼できる出所がない（gBizINFO の職場情報は2026-12時点で残業時間が全社で空、有給取得率の項目自体がない）。代わりに平均勤続年数（休みやすさと相関しやすい）と男性育休取得率で働き方を見る。
 
 ### 公表事案の照合ルール

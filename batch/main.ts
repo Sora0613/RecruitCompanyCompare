@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { Dataset } from "../src/core/types";
 import { buildDataset } from "./build";
 import { parseBatchLimit } from "./config";
-import { EdinetAuthError, pickLatestPerCompany, weekdaysBack } from "./edinet/api";
+import { EdinetAuthError, pickLatestPerCompany, weekdaysBack, type EdinetDocType } from "./edinet/api";
 import { collectFacts, collectReportRefs } from "./edinet/collect";
 import { fetchCodeList, type CodeListEntry } from "./edinet/codelist";
 import type { EdinetFacts } from "./edinet/xbrlCsv";
@@ -32,7 +32,7 @@ const MIN_INTERVAL_MS = 300;
 /** gBizINFO の進捗ログ間隔（件） */
 const GBIZ_LOG_EVERY = 200;
 
-type EdinetMap = Map<string, { docId: string; periodEnd: string | null; facts: EdinetFacts }>;
+type EdinetMap = Map<string, { docId: string; periodEnd: string | null; docType: EdinetDocType; facts: EdinetFacts }>;
 
 function log(msg: string) {
   console.log(`[${new Date().toISOString()}] ${msg}`);
@@ -57,7 +57,8 @@ async function collectEdinet(http: HttpClient, apiKey: string, codelist: CodeLis
   }
   if (listed.failedDates.length > 0) fail(`書類一覧を取得できない日があります（${listed.failedDates.length}/${dates.length} 日: ${listed.failedDates.join(", ")}）`);
   const latest = pickLatestPerCompany(listed.refs);
-  log(`有価証券報告書が見つかった会社 ${latest.size} 社`);
+  const fallback = [...latest.values()].filter((r) => r.docType === "registrationStatement").length;
+  log(`有価証券報告書が見つかった会社 ${latest.size - fallback} 社（有報なしで有価証券届出書を使う会社 ${fallback} 社）`);
 
   try {
     const r = await collectFacts({ http, apiKey, refs: latest, cacheDir: EDINET_CACHE_DIR, concurrency: CONCURRENCY_PER_HOST, log });

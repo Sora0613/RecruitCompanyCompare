@@ -51,8 +51,11 @@ async function getOrAuthError(http: HttpClient, url: string): Promise<Response> 
     throw e;
   }
 }
-/** 書類種別コード 120 = 有価証券報告書（仕様書の書類種別コード表） */
+/** 書類種別コード（仕様書 ESE140206 の書類種別コード表）: 120 = 有価証券報告書、030 = 有価証券届出書 */
 const DOC_TYPE_ANNUAL_REPORT = "120";
+const DOC_TYPE_REGISTRATION_STATEMENT = "030";
+
+export type EdinetDocType = "annualReport" | "registrationStatement";
 
 export class EdinetAuthError extends Error {
   constructor(message = "EDINET APIキーが無効です（EDINET_API_KEY を確認してください）") {
@@ -67,6 +70,7 @@ export interface AnnualReportRef {
   periodEnd: string | null;
   /** 提出日時 "YYYY-MM-DD HH:mm" */
   submittedAt: string;
+  docType: EdinetDocType;
 }
 
 /** base（含む）から days 日遡った範囲の平日（YYYY-MM-DD）を新しい順に返す。JST 基準 */
@@ -117,20 +121,25 @@ export async function listAnnualReports(http: HttpClient, apiKey: string, date: 
 
   const out: AnnualReportRef[] = [];
   for (const r of body.results ?? []) {
-    if (r.docTypeCode !== DOC_TYPE_ANNUAL_REPORT) continue;
+    const docType: EdinetDocType | null =
+      r.docTypeCode === DOC_TYPE_ANNUAL_REPORT ? "annualReport" : r.docTypeCode === DOC_TYPE_REGISTRATION_STATEMENT ? "registrationStatement" : null;
+    if (!docType) continue;
     if (r.csvFlag !== "1") continue; // CSV 有無フラグ
     if (r.withdrawalStatus !== "0") continue; // 取下げ区分（0=通常）
     if (!r.docID || !r.edinetCode || !r.submitDateTime) continue;
-    out.push({ docId: r.docID, edinetCode: r.edinetCode, periodEnd: r.periodEnd ?? null, submittedAt: r.submitDateTime });
+    out.push({ docId: r.docID, edinetCode: r.edinetCode, periodEnd: r.periodEnd ?? null, submittedAt: r.submitDateTime, docType });
   }
   return out;
 }
 
+/** 会社ごとに最新の1件。有報が1件でもあれば有報を優先し、なければ最新の有価証券届出書 */
 export function pickLatestPerCompany(refs: AnnualReportRef[]): Map<string, AnnualReportRef> {
   const m = new Map<string, AnnualReportRef>();
+  const better = (a: AnnualReportRef, cur: AnnualReportRef): boolean =>
+    a.docType !== cur.docType ? a.docType === "annualReport" : a.submittedAt > cur.submittedAt;
   for (const r of refs) {
     const cur = m.get(r.edinetCode);
-    if (!cur || r.submittedAt > cur.submittedAt) m.set(r.edinetCode, r);
+    if (!cur || better(r, cur)) m.set(r.edinetCode, r);
   }
   return m;
 }
@@ -153,9 +162,10 @@ export async function fetchCsvText(http: HttpClient, apiKey: string, docId: stri
   const files = unzipCsv(bytes, retry.maxUnzipBytes ?? MAX_UNZIP_BYTES);
   const names = Object.keys(files);
   // 未確認: ZIP 内の CSV ファイル名（XBRL_TO_CSV/jpcrp030000-asr-… .csv を想定）。
+  // 有報は jpcrp030000-asr、有価証券届出書は jpcrp020000-srs（サンプルインスタンスのファイル名で確認）。
   // 該当名がなければ監査報告書(jpaud)以外で最大のCSVを使う。
   const name =
-    names.find((n) => n.includes("jpcrp030000-asr")) ??
+    names.find((n) => n.includes("jpcrp030000-asr") || n.includes("jpcrp020000-srs")) ??
     names.filter((n) => !n.includes("jpaud")).sort((a, b) => files[b]!.length - files[a]!.length)[0];
   if (!name) throw new Error(`EDINET 書類 ${docId} の ZIP に CSV がありません`);
   return decodeUtf16Csv(files[name]!);

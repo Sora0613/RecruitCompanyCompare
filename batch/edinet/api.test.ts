@@ -35,10 +35,13 @@ describe("listAnnualReports", () => {
     ],
   };
 
-  it("書類一覧API(v2, type=2)を叩き、有報(120)・CSVあり・取下げでないものだけ返す", async () => {
+  it("書類一覧API(v2, type=2)を叩き、有報(120)と有価証券届出書(030)・CSVあり・取下げでないものだけ返す", async () => {
     const http = fakeHttp(() => json(body));
     const r = await listAnnualReports(http, "KEY", "2026-06-20");
-    expect(r).toEqual([{ docId: "S1", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "2026-06-20 09:00" }]);
+    expect(r).toEqual([
+      { docId: "S1", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "2026-06-20 09:00", docType: "annualReport" },
+      { docId: "S2", edinetCode: "E2", periodEnd: null, submittedAt: "2026-06-20 09:00", docType: "registrationStatement" },
+    ]);
     expect(http.urls[0]).toBe("https://api.edinet-fsa.go.jp/api/v2/documents.json?date=2026-06-20&type=2&Subscription-Key=KEY");
   });
 
@@ -61,14 +64,26 @@ describe("listAnnualReports", () => {
 describe("pickLatestPerCompany", () => {
   it("会社ごとに提出日時が最新の1件だけ残す", () => {
     const refs: AnnualReportRef[] = [
-      { docId: "A", edinetCode: "E1", periodEnd: "2025-03-31", submittedAt: "2025-06-20 09:00" },
-      { docId: "B", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "2026-06-19 09:00" },
-      { docId: "C", edinetCode: "E2", periodEnd: "2026-03-31", submittedAt: "2026-06-20 09:00" },
+      { docId: "A", edinetCode: "E1", periodEnd: "2025-03-31", submittedAt: "2025-06-20 09:00", docType: "annualReport" },
+      { docId: "B", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "2026-06-19 09:00", docType: "annualReport" },
+      { docId: "C", edinetCode: "E2", periodEnd: "2026-03-31", submittedAt: "2026-06-20 09:00", docType: "annualReport" },
     ];
     const m = pickLatestPerCompany(refs);
     expect(m.get("E1")!.docId).toBe("B");
     expect(m.get("E2")!.docId).toBe("C");
     expect(m.size).toBe(2);
+  });
+});
+
+describe("pickLatestPerCompany（有価証券届出書）", () => {
+  const ref = (docId: string, docType: AnnualReportRef["docType"], submittedAt: string): AnnualReportRef => ({ docId, edinetCode: "E1", periodEnd: null, submittedAt, docType });
+  it("有報が1件でもあれば、より新しい届出書があっても有報を使う", () => {
+    const m = pickLatestPerCompany([ref("R", "registrationStatement", "2026-09-01 09:00"), ref("A", "annualReport", "2026-06-01 09:00")]);
+    expect(m.get("E1")!.docId).toBe("A");
+  });
+  it("有報がなければ最新の届出書を使う", () => {
+    const m = pickLatestPerCompany([ref("R1", "registrationStatement", "2026-05-01 09:00"), ref("R2", "registrationStatement", "2026-09-01 09:00")]);
+    expect(m.get("E1")!.docId).toBe("R2");
   });
 });
 
@@ -175,7 +190,7 @@ describe("listAnnualReports（異常系・境界値・追加）", () => {
       }),
     );
     expect(await listAnnualReports(http, "KEY", "2026-06-20")).toEqual([
-      { docId: "S5", edinetCode: "E5", periodEnd: null, submittedAt: "2026-06-20 09:00" },
+      { docId: "S5", edinetCode: "E5", periodEnd: null, submittedAt: "2026-06-20 09:00", docType: "annualReport" },
     ]);
   });
   it("API キーは URL エンコードされる", async () => {
@@ -210,8 +225,8 @@ describe("pickLatestPerCompany（追加）", () => {
   });
   it("提出日時が同じなら先のものを残す", () => {
     const m = pickLatestPerCompany([
-      { docId: "A", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00" },
-      { docId: "B", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00" },
+      { docId: "A", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00", docType: "annualReport" },
+      { docId: "B", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00", docType: "annualReport" },
     ]);
     expect(m.get("E1")!.docId).toBe("A");
   });
@@ -266,6 +281,15 @@ describe("fetchCsvText（異常系・追加）", () => {
     const zip = zipSync({ "a/jpcrp030000-asr-1.CSV": new Uint8Array(Buffer.from("z", "utf16le")) });
     const http = fakeHttp(() => new Response(zip));
     expect(await fetchCsvText(http, "KEY", "S1")).toBe("z");
+  });
+  it("届出書の CSV（jpcrp020000-srs）を選ぶ", async () => {
+    const zip = zipSync({
+      "a/jpaud-x.csv": new Uint8Array(Buffer.from("the biggest audit file here, longer", "utf16le")),
+      "a/jpcrp020000-srs-001.csv": new Uint8Array(Buffer.from("srs", "utf16le")),
+      "a/other-bigger.csv": new Uint8Array(Buffer.from("other bigger file", "utf16le")),
+    });
+    const http = fakeHttp(() => new Response(zip));
+    expect(await fetchCsvText(http, "KEY", "S1")).toBe("srs");
   });
   it("HTTP 401 例外は EdinetAuthError に変換する", async () => {
     const http: HttpClient = {

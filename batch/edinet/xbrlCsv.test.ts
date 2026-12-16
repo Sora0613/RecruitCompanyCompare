@@ -176,6 +176,53 @@ describe("extractFacts", () => {
     it("優先側が空値なら次の候補を使う", () => {
       expect(rate([row(el("AllEmployees", ACT), C, ""), row(el("AllEmployees", ART1), C, "0.3")])).toBe(30);
     });
+
+    describe("拡張要素へのフォールバック", () => {
+      const X = "jpcrp030000-asr_E00001-000:";
+      const ext = (name: string) => `${X}${name}${TAIL}`;
+      it("標準要素があればそれを優先する", () => {
+        expect(rate([row(ext("AllEmployees"), C, "0.9"), row(el("RegularEmployees", ACT), C, "0.5")])).toBe(50);
+      });
+      it("標準が無く AllEmployees の拡張要素があれば採用（算出方法なしの名前も可）", () => {
+        expect(rate([row(ext("AllEmployees"), C, "0.75")])).toBe(75);
+        expect(rate([row(ext("AllEmployees"), "CurrentYearInstant", "0.6")])).toBe(60);
+      });
+      it("AllEmployees → RegularEmployees の順、各内で算出方法は 女性活躍推進法 > 1号 > 2号", () => {
+        const rows = [row(ext("RegularEmployees"), C, "0.2"), row(ext("AllEmployees" + ART2), C, "0.3"), row(ext("AllEmployees" + ART1), C, "0.4")];
+        expect(rate(rows)).toBe(40);
+        expect(rate(rows.slice(0, 2))).toBe(30);
+        expect(rate(rows.slice(0, 1))).toBe(20);
+      });
+      it("WomenS の表記ゆれを吸収する", () => {
+        const wom = ACT.replace("WomensActive", "WomenSActive");
+        expect(rate([row(ext("AllEmployees" + wom), C, "0.8")])).toBe(80);
+      });
+      it("範囲外は null", () => {
+        expect(rate([row(ext("AllEmployees"), C, "9")])).toBeNull();
+      });
+      it("Row〇Member など対象外コンテキストは使わない", () => {
+        expect(rate([row(ext("AllEmployees"), "CurrentYearInstant_Row1Member", "0.8")])).toBeNull();
+      });
+      it("カゴメ：職種別（CareerTrack/TechnicalTrack）のみなら null", () => {
+        const k = "jpcrp030000-asr_E00444-000:";
+        expect(rate([row(`${k}CareerTrackEmployees${TAIL}`, C, "0.793"), row(`${k}TechnicalTrackEmployees${TAIL}`, C, "1.00")])).toBeNull();
+      });
+      it("レンゴー：管理職・一般職など職種別のみなら null", () => {
+        const k = "jpcrp030000-asr_E00659-000:";
+        const w = "CalculatedBasedOnProvisionsOfActOnPromotionOfWomenSActiveEngagementInProfessionalLife";
+        expect(rate([row(`${k}ManagersRegularEmployees${w}${TAIL}`, C, "0.5"), row(`${k}PartTimeEmployees${TAIL}`, C, "0.1")])).toBeNull();
+      });
+      it("富士フイルムHD：連結子会社の指標のみなら null", () => {
+        const rows = [
+          row(`${P}AllEmployeesRatioOfMaleEmployeesTakingChildcareLeaveMetricsOfConsolidatedSubsidiaries`, "CurrentYearInstant_Row1Member", "0.7"),
+          row(`${P}AllEmployeesRatioOfMaleEmployeesTakingChildcareLeaveMetricsOfConsolidatedSubsidiaries`, "CurrentYearInstant_NonConsolidatedMember", "0.7"),
+        ];
+        expect(rate(rows)).toBeNull();
+      });
+      it("AllEmployees の後に未知の語が付く名前は使わない", () => {
+        expect(rate([row(ext("AllEmployeesExcludingManagers"), C, "0.8")])).toBeNull();
+      });
+    });
   });
 
   describe("平均年齢・平均勤続の月数", () => {
@@ -260,5 +307,35 @@ describe("extractFacts", () => {
 
   it("見出しが想定と違えば例外", () => {
     expect(() => extractFacts('"a"\t"b"\r\n"1"\t"2"\r\n')).toThrow();
+  });
+});
+
+describe("extractFacts（有価証券届出書 docType=registrationStatement）", () => {
+  const rows = [
+    row(`${P}NumberOfEmployees`, "Prior1YearInstant_NonConsolidatedMember", "120"),
+    row(`${P}NumberOfEmployees`, "Prior1YearInstant", "900"),
+    row(`${P}NumberOfEmployees`, "Prior2YearInstant_NonConsolidatedMember", "100"),
+    row(`${P}AverageAgeYearsInformationAboutReportingCompanyInformationAboutEmployees`, "Prior1YearInstant_NonConsolidatedMember", "40"),
+    row(`${P}AverageAnnualSalaryInformationAboutReportingCompanyInformationAboutEmployees`, "Prior1YearInstant_NonConsolidatedMember", "7000000"),
+    ...[["Prior5YearDuration", "1"], ["Prior4YearDuration", "2"], ["Prior3YearDuration", "3"], ["Prior2YearDuration", "-4"], ["Prior1YearDuration", "5"]].map(([c, v]) =>
+      row(`${P}ProfitLossAttributableToOwnersOfParentSummaryOfBusinessResults`, c!, v!),
+    ),
+    row(`${P}AllEmployeesRatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany`, "Prior1YearInstant_NonConsolidatedMember", "0.5"),
+    row(`${P}NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernFinancialStatementsTextBlock`, "Prior1YearInstant", "重要な疑義を生じさせるような事象又は状況が存在しております。"),
+  ];
+  const f = extractFacts(toCsv(rows), "registrationStatement");
+  it("最新期を Prior1Year として読み、純利益は Prior5〜Prior1 の5期", () => {
+    expect(f.employees).toBe(120);
+    expect(f.consolidatedEmployees).toBe(900);
+    expect(f.averageAge).toBe(40);
+    expect(f.averageAnnualSalaryYen).toBe(7000000);
+    expect(f.netIncomeHistory).toEqual([1, 2, 3, -4, 5]);
+    expect(f.maleParentalLeaveRate).toBe(50);
+  });
+  it("継続企業の前提の注記は届出書では判定しない（null）", () => {
+    expect(f.goingConcernNote).toBeNull();
+  });
+  it("有報の読み方（CurrentYear）では届出書の値は取れない", () => {
+    expect(extractFacts(toCsv(rows)).employees).toBeNull();
   });
 });

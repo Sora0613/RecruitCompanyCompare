@@ -1,6 +1,7 @@
 // 各ソースを結合して Dataset を作る純粋関数（I/O なし）。
 import type { Company, Dataset } from "../src/core/types";
 import type { CodeListEntry } from "./edinet/codelist";
+import type { EdinetDocType } from "./edinet/api";
 import type { EdinetFacts } from "./edinet/xbrlCsv";
 import type { GbizResult } from "./gbiz";
 import { matchViolations } from "./mhlw/match";
@@ -10,7 +11,7 @@ import { jstDateString, toJstIso } from "./time";
 export interface BuildInput {
   codelist: CodeListEntry[];
   /** edinetCode → 有報から取った値（取れなかった会社はキーなし） */
-  edinet: Map<string, { docId: string; periodEnd: string | null; facts: EdinetFacts }>;
+  edinet: Map<string, { docId: string; periodEnd: string | null; docType?: EdinetDocType; facts: EdinetFacts }>;
   /** edinetCode → gBizINFO の結果（取得に成功した会社のみ） */
   gbiz: Map<string, GbizResult>;
   mhlw: { asOf: string | null; cases: MhlwCase[] } | null;
@@ -54,7 +55,7 @@ export function buildDataset(input: BuildInput): Dataset {
       maleParentalLeaveRate: f?.maleParentalLeaveRate ?? null,
       violations: violations.get(e.edinetCode) ?? [],
       sources: {
-        ...(ed && ed.periodEnd ? { edinet: { docId: ed.docId, periodEnd: ed.periodEnd } } : {}),
+        ...(ed && ed.periodEnd ? { edinet: { docId: ed.docId, periodEnd: ed.periodEnd, ...(ed.docType ? { docType: ed.docType } : {}) } } : {}),
         ...(gb ? { gbiz: { fetchedAt } } : {}),
       },
     };

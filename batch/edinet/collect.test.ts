@@ -51,7 +51,7 @@ describe("collectFacts（キャッシュ再利用）", () => {
   const csv = [HEADER, ["jpcrp_cor:NumberOfEmployees", "", "CurrentYearInstant", "", "", "", "", "", "321"]]
     .map((r) => r.map((c) => `"${c}"`).join("\t")).join("\r\n") + "\r\n";
   const zip = zipSync({ "x/jpcrp030000-asr-1.csv": new Uint8Array(Buffer.from(csv, "utf16le")) });
-  const refs = new Map<string, AnnualReportRef>([["E1", { docId: "S100", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "x" }]]);
+  const refs = new Map<string, AnnualReportRef>([["E1", { docId: "S100", edinetCode: "E1", periodEnd: "2026-03-31", submittedAt: "x", docType: "annualReport" }]]);
 
   it("2回目はキャッシュから読み、ネットワークに行かない。失敗は failures に数える", async () => {
     dir = mkdtempSync(join(tmpdir(), "collect-"));
@@ -67,8 +67,27 @@ describe("collectFacts（キャッシュ再利用）", () => {
     expect(calls).toBe(1);
 
     const failing: HttpClient = { async get() { throw new Error("boom"); } };
-    const third = await collectFacts({ http: failing, apiKey: "K", refs: new Map([["E2", { docId: "S200", edinetCode: "E2", periodEnd: null, submittedAt: "x" }]]), cacheDir: dir, retry: NO_WAIT, concurrency: 1 });
+    const third = await collectFacts({ http: failing, apiKey: "K", refs: new Map([["E2", { docId: "S200", edinetCode: "E2", periodEnd: null, submittedAt: "x", docType: "annualReport" }]]), cacheDir: dir, retry: NO_WAIT, concurrency: 1 });
     expect(third.failures).toBe(1);
     expect(third.facts.size).toBe(0);
+  });
+
+  it("有価証券届出書は Prior1Year で読み、docType と提出日を返す。主要項目が空なら採用しない", async () => {
+    dir = mkdtempSync(join(tmpdir(), "collect-"));
+    const mk = (rows: string[][]) => {
+      const text = [HEADER, ...rows].map((r) => r.map((c) => `"${c}"`).join("\t")).join("\r\n") + "\r\n";
+      return zipSync({ "x/jpcrp020000-srs-1.csv": new Uint8Array(Buffer.from(text, "utf16le")) });
+    };
+    const withValue = mk([["jpcrp_cor:NumberOfEmployees", "", "Prior1YearInstant", "", "", "", "", "", "55"]]);
+    const empty = mk([["jpcrp_cor:Other", "", "Prior1YearInstant", "", "", "", "", "", "1"]]);
+    const mkRefs = (id: string) => new Map<string, AnnualReportRef>([["E9", { docId: id, edinetCode: "E9", periodEnd: null, submittedAt: "2026-09-01 10:00", docType: "registrationStatement" }]]);
+    const ok = await collectFacts({ http: { async get() { return new Response(withValue); } }, apiKey: "K", refs: mkRefs("R1"), cacheDir: dir, retry: NO_WAIT, concurrency: 1 });
+    const got = ok.facts.get("E9")!;
+    expect(got.facts.employees).toBe(55);
+    expect(got.docType).toBe("registrationStatement");
+    expect(got.periodEnd).toBe("2026-09-01");
+    const none = await collectFacts({ http: { async get() { return new Response(empty); } }, apiKey: "K", refs: mkRefs("R2"), cacheDir: dir, retry: NO_WAIT, concurrency: 1 });
+    expect(none.facts.size).toBe(0);
+    expect(none.failures).toBe(0);
   });
 });

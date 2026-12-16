@@ -1,4 +1,4 @@
-import { formatDate, formatMonth, formatIndustryRank } from "./format";
+import { formatDate, formatMonth, formatIndustryRank, formatEdinetSource } from "./format";
 
 describe("format", () => {
   it("YYYY-MM-DD を YYYY年M月D日 にする", () => {
@@ -28,5 +28,17 @@ describe("formatIndustryRank", () => {
   it("50%を超えたら「中央値以下」と表示する", () => {
     expect(formatIndustryRank(51)).toBe("同じ業種の中央値以下");
     expect(formatIndustryRank(100)).toBe("同じ業種の中央値以下");
+  });
+});
+
+describe("formatEdinetSource", () => {
+  it("有価証券報告書は決算期で表示する（docType 省略時も同じ）", () => {
+    expect(formatEdinetSource({ docId: "D", periodEnd: "2026-03-31" })).toBe("有価証券報告書（2026年3月期）");
+    expect(formatEdinetSource({ docId: "D", periodEnd: "2026-03-31", docType: "annualReport" })).toBe("有価証券報告書（2026年3月期）");
+  });
+  it("有価証券届出書は提出日で表示する（決算期と誤解させない）", () => {
+    expect(formatEdinetSource({ docId: "D", periodEnd: "2026-09-12", docType: "registrationStatement" })).toBe(
+      "有価証券届出書（2026年9月12日提出）",
+    );
   });
 });

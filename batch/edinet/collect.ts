@@ -1,8 +1,8 @@
-// EDINET の収集フェーズ（書類一覧 → 有報CSV）。同時実行数は pool で制限し、ホストごとの間隔は HttpClient が守る。
+// EDINET の収集フェーズ（書類一覧 → 有報／有価証券届出書のCSV）。同時実行数は pool で制限し、ホストごとの間隔は HttpClient が守る。
 import type { HttpClient } from "../http";
 import { errorMessage } from "../errors";
 import { mapPool } from "../pool";
-import { EdinetAuthError, fetchCsvText, listAnnualReports, type AnnualReportRef, type RetryOptions } from "./api";
+import { EdinetAuthError, fetchCsvText, listAnnualReports, type AnnualReportRef, type EdinetDocType, type RetryOptions } from "./api";
 import { readFactsCache, writeFactsCache } from "./cache";
 import { extractFacts, type EdinetFacts } from "./xbrlCsv";
 
@@ -58,12 +58,16 @@ export interface CollectFactsInput {
 }
 
 export interface CollectedFacts {
-  facts: Map<string, { docId: string; periodEnd: string | null; facts: EdinetFacts }>;
+  facts: Map<string, { docId: string; periodEnd: string | null; docType: EdinetDocType; facts: EdinetFacts }>;
   cacheHits: number;
   failures: number;
 }
 
-/** 有報CSVから値を抽出。docID ごとのキャッシュがあればネットワークを使わない */
+function hasMainValue(f: EdinetFacts): boolean {
+  return [f.employees, f.averageAge, f.averageTenureYears, f.averageAnnualSalaryYen].some((v) => v !== null) || f.netIncomeHistory.some((v) => v !== null);
+}
+
+/** 有報（なければ届出書）のCSVから値を抽出。docID ごとのキャッシュがあればネットワークを使わない */
 export async function collectFacts(input: CollectFactsInput): Promise<CollectedFacts> {
   const log = input.log ?? noLog;
   const out: CollectedFacts = { facts: new Map(), cacheHits: 0, failures: 0 };
@@ -74,10 +78,14 @@ export async function collectFacts(input: CollectFactsInput): Promise<CollectedF
       let facts = readFactsCache(input.cacheDir, ref.docId);
       if (facts) out.cacheHits++;
       else {
-        facts = extractFacts(await fetchCsvText(input.http, input.apiKey, ref.docId, input.retry));
+        facts = extractFacts(await fetchCsvText(input.http, input.apiKey, ref.docId, input.retry), ref.docType);
         writeFactsCache(input.cacheDir, ref.docId, facts);
       }
-      out.facts.set(code, { docId: ref.docId, periodEnd: ref.periodEnd, facts });
+      // 届出書は主要項目が1つも取れなければ採用しない（組込方式などで値が無い場合）
+      if (ref.docType === "registrationStatement" && !hasMainValue(facts)) return;
+      // 届出書の一覧には対象期間がないため、提出日（YYYY-MM-DD）を入れる。docType で区別できる
+      const periodEnd = ref.periodEnd ?? (ref.docType === "registrationStatement" ? ref.submittedAt.slice(0, 10) : null);
+      out.facts.set(code, { docId: ref.docId, periodEnd, docType: ref.docType, facts });
     } catch (e) {
       if (e instanceof EdinetAuthError) throw e;
       out.failures++;

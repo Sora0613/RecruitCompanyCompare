@@ -6,7 +6,7 @@ import { CriterionIcon } from "./components/CriterionIcon";
 import { StatusMark } from "./components/StatusMark";
 import { VERDICT_ICONS } from "./components/VerdictBadge";
 import { DISCLAIMER_NOTE, VIOLATION_ITEM_LABEL, VIOLATION_SOURCE_NOTE, HOLDING_COMPANY_NOTE, HOLDING_COMPANY_RATIO, SOURCE_URLS, UNCOVERED_ITEMS_NOTE, VIOLATION_NOTE } from "./constants";
-import { formatDate, formatIndustryRank, formatMonth } from "./format";
+import { formatDate, formatEdinetSource, formatIndustryRank, formatMonth } from "./format";
 
 interface Props {
   company: Company;
@@ -133,7 +133,7 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
         <ul className="plain">
           {c.sources.edinet && (
             <li>
-              有価証券報告書（{formatMonth(c.sources.edinet.periodEnd)}期）{" "}
+              {formatEdinetSource(c.sources.edinet)}{" "}
               <SourceLink href={SOURCE_URLS.edinet} label="EDINET（公式サイト）" />
             </li>
           )}

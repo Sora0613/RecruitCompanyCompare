@@ -1,3 +1,4 @@
+import type { SourceInfo } from "../core/types";
 const JST = new Intl.DateTimeFormat("ja-JP", {
   timeZone: "Asia/Tokyo",
   year: "numeric",
@@ -30,4 +31,11 @@ export function formatMonth(s: string): string {
 export function formatIndustryRank(topPercent: number): string {
   const p = Math.round(topPercent);
   return p <= 50 ? `同じ業種の中で上位 ${p}%` : "同じ業種の中央値以下";
+}
+
+/** EDINET の出典表示。有価証券届出書は決算期ではなく提出日で示す */
+export function formatEdinetSource(edinet: NonNullable<SourceInfo["edinet"]>): string {
+  return edinet.docType === "registrationStatement"
+    ? `有価証券届出書（${formatDate(edinet.periodEnd)}提出）`
+    : `有価証券報告書（${formatMonth(edinet.periodEnd)}期）`;
 }
