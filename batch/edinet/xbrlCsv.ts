@@ -136,8 +136,6 @@ function hasGoingConcernDoubt(text: string): boolean {
 }
 
 export function extractFacts(csvText: string, docType: FactsDocType = "annualReport"): EdinetFacts {
-  const PERIODS = PERIODS_BY_DOC[docType];
-  const latest = docType === "annualReport" ? "CurrentYear" : "Prior1Year";
   const rows = parseDelimited(csvText, "\t");
   const header = rows[0] ?? [];
   const iId = header.indexOf("要素ID");
@@ -156,6 +154,14 @@ export function extractFacts(csvText: string, docType: FactsDocType = "annualRep
     const ctx = r[iCtx] ?? "";
     if (!m.has(ctx)) m.set(ctx, r[iVal] ?? "");
   }
+
+  // 届出書は、直近の通期が CurrentYear の書類と Prior1Year の書類がある。CurrentYear の値があればそれを最新期にする
+  const hasCurrentYear = [EL.employees, SINGLE_NET_INCOME, ...CONSOLIDATED_NET_INCOME].some((e) =>
+    [...(facts.get(e) ?? [])].some(([ctx, v]) => ctx.startsWith("CurrentYear") && parseNumber(v) !== null),
+  );
+  const periodDoc: FactsDocType = docType === "registrationStatement" && hasCurrentYear ? "annualReport" : docType;
+  const PERIODS = PERIODS_BY_DOC[periodDoc];
+  const latest = periodDoc === "annualReport" ? "CurrentYear" : "Prior1Year";
 
   // 純利益の推移
   const consolidatedFound = CONSOLIDATED_NET_INCOME.some((e) => {
@@ -178,9 +184,11 @@ export function extractFacts(csvText: string, docType: FactsDocType = "annualRep
   const instant = `${latest}Instant`;
   const reportingCtx = consolidatedFound ? [instant + NON_CONSOL] : [instant + NON_CONSOL, instant];
   const employees = num(facts, EL.employees, reportingCtx);
-  const averageAge = yearsWithMonths(facts, EL.age, EL.ageMonths, [instant + NON_CONSOL, instant]);
-  const averageTenureYears = yearsWithMonths(facts, EL.tenure, EL.tenureMonths, [instant + NON_CONSOL, instant]);
-  const averageAnnualSalaryYen = inRange(num(facts, EL.salary, [instant + NON_CONSOL, instant]), SALARY_MIN_YEN, SALARY_MAX_YEN);
+  // 届出書の「従業員の状況」は最近日（RecentDate）時点で書かれることがある
+  const staffCtx = [...(docType === "registrationStatement" ? ["RecentDateInstant" + NON_CONSOL, "RecentDateInstant"] : []), instant + NON_CONSOL, instant];
+  const averageAge = yearsWithMonths(facts, EL.age, EL.ageMonths, staffCtx);
+  const averageTenureYears = yearsWithMonths(facts, EL.tenure, EL.tenureMonths, staffCtx);
+  const averageAnnualSalaryYen = inRange(num(facts, EL.salary, staffCtx), SALARY_MIN_YEN, SALARY_MAX_YEN);
 
   // 連結従業員数：単体（NonConsolidatedMember）と連結（メンバーなし）が両方ある場合のみ、メンバーなしを連結とみなす
   const consolidatedEmployees = num(facts, EL.employees, [instant + NON_CONSOL]) !== null ? num(facts, EL.employees, [instant]) : null;

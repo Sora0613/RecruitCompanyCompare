@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EdinetFacts } from "./xbrlCsv";
 
-export const FACTS_CACHE_VERSION = 5; // 5: 育休取得率の拡張要素フォールバック・届出書対応（4: GC注記の判定を厳格化・給与と育休取得率の外れ値を null に / 3: 連結従業員数・男性育休取得率を追加）
+export const FACTS_CACHE_VERSION = 6; // 6: 届出書の最新期と従業員の状況の読み方を修正 / 5: 育休取得率の拡張要素フォールバック・届出書対応（4: GC注記の判定を厳格化・給与と育休取得率の外れ値を null に / 3: 連結従業員数・男性育休取得率を追加）
 const DOC_ID = /^[A-Za-z0-9]+$/;
 
 function isNumOrNull(v: unknown): boolean {

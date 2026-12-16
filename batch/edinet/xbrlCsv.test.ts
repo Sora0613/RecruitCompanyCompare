@@ -339,3 +339,26 @@ describe("extractFacts（有価証券届出書 docType=registrationStatement）"
     expect(extractFacts(toCsv(rows)).employees).toBeNull();
   });
 });
+
+describe("extractFacts（届出書に CurrentYear がある場合・RecentDate の従業員の状況）", () => {
+  const PL = `${P}ProfitLossAttributableToOwnersOfParentSummaryOfBusinessResults`;
+  const rows = [
+    row(`${P}NumberOfEmployees`, "Prior1YearInstant_NonConsolidatedMember", "51"),
+    row(`${P}NumberOfEmployees`, "CurrentYearInstant_NonConsolidatedMember", "75"),
+    row(`${P}NumberOfEmployees`, "CurrentYearInstant", "119"),
+    row(`${P}AverageAgeYearsInformationAboutReportingCompanyInformationAboutEmployees`, "RecentDateInstant_NonConsolidatedMember", "33.1"),
+    row(`${P}AverageLengthOfServiceYearsInformationAboutReportingCompanyInformationAboutEmployees`, "RecentDateInstant_NonConsolidatedMember", "2.3"),
+    row(`${P}AverageAnnualSalaryInformationAboutReportingCompanyInformationAboutEmployees`, "RecentDateInstant_NonConsolidatedMember", "5400000"),
+    row(PL, "Prior1YearDuration", "291"),
+    row(PL, "CurrentYearDuration", "617"),
+  ];
+  const f = extractFacts(toCsv(rows), "registrationStatement");
+  it("CurrentYear を最新期として読む（1期古い値にしない）", () => {
+    expect(f.netIncomeHistory).toEqual([null, null, null, 291, 617]);
+    expect(f.employees).toBe(75);
+    expect(f.consolidatedEmployees).toBe(119);
+  });
+  it("平均年齢・勤続・年収は RecentDateInstant から取る", () => {
+    expect([f.averageAge, f.averageTenureYears, f.averageAnnualSalaryYen]).toEqual([33.1, 2.3, 5400000]);
+  });
+});

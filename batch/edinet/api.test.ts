@@ -28,10 +28,10 @@ describe("listAnnualReports", () => {
   const body = {
     metadata: { status: "200", message: "OK" },
     results: [
-      { docID: "S1", edinetCode: "E1", secCode: "13760", docTypeCode: "120", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" },
-      { docID: "S2", edinetCode: "E2", secCode: "10000", docTypeCode: "030", periodEnd: null, submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" },
-      { docID: "S3", edinetCode: "E3", secCode: "20000", docTypeCode: "120", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "0", withdrawalStatus: "0" },
-      { docID: "S4", edinetCode: "E4", secCode: "30000", docTypeCode: "120", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "2" },
+      { docID: "S1", edinetCode: "E1", secCode: "13760", docTypeCode: "120", ordinanceCode: "010", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" },
+      { docID: "S2", edinetCode: "E2", secCode: "10000", docTypeCode: "030", ordinanceCode: "010", periodEnd: null, submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" },
+      { docID: "S3", edinetCode: "E3", secCode: "20000", docTypeCode: "120", ordinanceCode: "010", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "0", withdrawalStatus: "0" },
+      { docID: "S4", edinetCode: "E4", secCode: "30000", docTypeCode: "120", ordinanceCode: "010", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "2" },
     ],
   };
 
@@ -176,7 +176,7 @@ describe("listAnnualReports（異常系・境界値・追加）", () => {
     expect(await listAnnualReports(http, "KEY", "2026-06-20")).toEqual([]);
   });
   it("必須項目（docID / edinetCode / submitDateTime）が欠けた行は除外し、periodEnd 欠落は null", async () => {
-    const base = { docTypeCode: "120", csvFlag: "1", withdrawalStatus: "0" };
+    const base = { docTypeCode: "120", ordinanceCode: "010", csvFlag: "1", withdrawalStatus: "0" };
     const http = fakeHttp(() =>
       json({
         metadata: { status: "200" },
@@ -307,5 +307,17 @@ describe("EdinetAuthError", () => {
     expect(e.name).toBe("EdinetAuthError");
     expect(e.message).toMatch(/EDINET_API_KEY/);
     expect(new EdinetAuthError("x").message).toBe("x");
+  });
+});
+
+describe("listAnnualReports の府令コード", () => {
+  it("投資信託などの報告書（府令コード 030）は拾わない", async () => {
+    const base = { csvFlag: "1", withdrawalStatus: "0", docTypeCode: "120", periodEnd: "2026-05-31", submitDateTime: "2026-08-28 09:00", edinetCode: "E1" };
+    const http = { get: async () => new Response(JSON.stringify({ metadata: { status: "200" }, results: [
+      { ...base, docID: "FUND", ordinanceCode: "030" },
+      { ...base, docID: "CORP", ordinanceCode: "010" },
+    ] })) };
+    const out = await listAnnualReports(http as never, "k", "2026-08-28");
+    expect(out.map((r) => r.docId)).toEqual(["CORP"]);
   });
 });

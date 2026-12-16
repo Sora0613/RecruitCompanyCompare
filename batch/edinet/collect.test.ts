@@ -11,7 +11,7 @@ const json = (o: unknown) => new Response(JSON.stringify(o), { headers: { "conte
 const NO_WAIT = { sleep: async () => {}, backoffBaseMs: 0, maxRetries: 0 };
 const okBody = (docId: string) => ({
   metadata: { status: "200" },
-  results: [{ docID: docId, edinetCode: "E1", docTypeCode: "120", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" }],
+  results: [{ docID: docId, edinetCode: "E1", docTypeCode: "120", ordinanceCode: "010", periodEnd: "2026-03-31", submitDateTime: "2026-06-20 09:00", csvFlag: "1", withdrawalStatus: "0" }],
 });
 
 describe("collectReportRefs", () => {

@@ -54,6 +54,8 @@ async function getOrAuthError(http: HttpClient, url: string): Promise<Response> 
 /** 書類種別コード（仕様書 ESE140206 の書類種別コード表）: 120 = 有価証券報告書、030 = 有価証券届出書 */
 const DOC_TYPE_ANNUAL_REPORT = "120";
 const DOC_TYPE_REGISTRATION_STATEMENT = "030";
+/** 府令コード: 010 = 企業内容等の開示に関する内閣府令。投資信託など（特定有価証券）の同名の報告書を除外する */
+const ORDINANCE_CORPORATE_DISCLOSURE = "010";
 
 export type EdinetDocType = "annualReport" | "registrationStatement";
 
@@ -90,6 +92,7 @@ interface RawResult {
   docID?: string;
   edinetCode?: string | null;
   docTypeCode?: string | null;
+  ordinanceCode?: string | null;
   periodEnd?: string | null;
   submitDateTime?: string | null;
   csvFlag?: string | null;
@@ -124,6 +127,7 @@ export async function listAnnualReports(http: HttpClient, apiKey: string, date: 
     const docType: EdinetDocType | null =
       r.docTypeCode === DOC_TYPE_ANNUAL_REPORT ? "annualReport" : r.docTypeCode === DOC_TYPE_REGISTRATION_STATEMENT ? "registrationStatement" : null;
     if (!docType) continue;
+    if (r.ordinanceCode !== ORDINANCE_CORPORATE_DISCLOSURE) continue;
     if (r.csvFlag !== "1") continue; // CSV 有無フラグ
     if (r.withdrawalStatus !== "0") continue; // 取下げ区分（0=通常）
     if (!r.docID || !r.edinetCode || !r.submitDateTime) continue;
