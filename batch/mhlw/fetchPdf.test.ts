@@ -46,10 +46,25 @@ describe("findLatestPdfUrl", () => {
   });
 });
 
+describe("findLatestPdfUrl（リンク先の検証）", () => {
+  const link = (href: string) => `<a href="${href}">労働基準関係法令違反に係る公表事案</a>`;
+  it("https かつ mhlw.go.jp ホストのみ許可する", () => {
+    expect(findLatestPdfUrl(link("http://www.mhlw.go.jp/a.pdf"), "https://www.mhlw.go.jp/")).toBeNull();
+    expect(findLatestPdfUrl(link("https://evil.example.com/a.pdf"), "https://www.mhlw.go.jp/")).toBeNull();
+    expect(findLatestPdfUrl(link("https://mhlw.go.jp.evil.com/a.pdf"), "https://www.mhlw.go.jp/")).toBeNull();
+    expect(findLatestPdfUrl(link("https://www.mhlw.go.jp/a.pdf"), "https://www.mhlw.go.jp/")).toBe("https://www.mhlw.go.jp/a.pdf");
+    expect(findLatestPdfUrl(link("https://mhlw.go.jp/a.pdf"), "https://www.mhlw.go.jp/")).toBe("https://mhlw.go.jp/a.pdf");
+  });
+  it("不許可のリンクは飛ばして次の許可リンクを返す", () => {
+    const h = link("https://evil.example.com/a.pdf") + link("/ok.pdf");
+    expect(findLatestPdfUrl(h, "https://www.mhlw.go.jp/")).toBe("https://www.mhlw.go.jp/ok.pdf");
+  });
+});
+
 describe("findLatestPdfUrl（追加）", () => {
   it("href が絶対URLならそのまま返す", () => {
-    const h = `<a href="https://example.com/a.pdf">労働基準関係法令違反に係る公表事案 [1MB]</a>`;
-    expect(findLatestPdfUrl(h, "https://www.mhlw.go.jp/")).toBe("https://example.com/a.pdf");
+    const h = `<a href="https://www.mhlw.go.jp/x/a.pdf">労働基準関係法令違反に係る公表事案 [1MB]</a>`;
+    expect(findLatestPdfUrl(h, "https://www.mhlw.go.jp/")).toBe("https://www.mhlw.go.jp/x/a.pdf");
   });
   it("リンク文言内のタグは無視して判定する", () => {
     const h = `<a href="/a.pdf"><span>労働基準関係法令違反に係る公表事案</span></a>`;
@@ -122,6 +137,15 @@ describe("fetchMhlwData", () => {
     expect(r.cases).toHaveLength(1);
     expect(r.cases[0]).toMatchObject({ bureau: "東京労働局", name: "テスト工業（株）", publishedDate: "2026-03-12" });
     expect(onPdf).toHaveBeenCalledWith(new Uint8Array([1, 2, 3]));
+  });
+  it("PDF が上限サイズを超えたら（Content-Length／実バイト数）例外で onPdf は呼ばれない", async () => {
+    mockPages.value = coverAndCase;
+    const onPdf = vi.fn();
+    const big = fakeHttp((url) => (url === MHLW_LIST_PAGE ? new Response(listHtml) : new Response(new Uint8Array(3), { headers: { "content-length": "999" } })));
+    await expect(fetchMhlwData(big, onPdf, { maxPdfBytes: 10 })).rejects.toThrow(/上限/);
+    const real = fakeHttp((url) => (url === MHLW_LIST_PAGE ? new Response(listHtml) : new Response(new Uint8Array(11))));
+    await expect(fetchMhlwData(real, onPdf, { maxPdfBytes: 10 })).rejects.toThrow(/上限/);
+    expect(onPdf).not.toHaveBeenCalled();
   });
   it("onPdf は省略できる", async () => {
     mockPages.value = coverAndCase;

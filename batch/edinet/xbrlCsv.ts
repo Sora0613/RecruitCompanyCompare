@@ -40,12 +40,15 @@ const SINGLE_NET_INCOME = "NetIncomeLossSummaryOfBusinessResults";
 const EL = {
   employees: "NumberOfEmployees",
   age: "AverageAgeYearsInformationAboutReportingCompanyInformationAboutEmployees",
+  // 「○年○か月」の月の部分（タクソノミ 1e_ElementList で要素名を確認）
+  ageMonths: "AverageAgeMonthsInformationAboutReportingCompanyInformationAboutEmployees",
   tenure: "AverageLengthOfServiceYearsInformationAboutReportingCompanyInformationAboutEmployees",
+  tenureMonths: "AverageLengthOfServiceMonthsInformationAboutReportingCompanyInformationAboutEmployees",
   salary: "AverageAnnualSalaryInformationAboutReportingCompanyInformationAboutEmployees",
 };
 
-const GC_TEXT_ELEMENTS = [
-  "MaterialMattersRelatingToGoingConcernEtcBusinessRisksTextBlock",
+/** 継続企業の前提に関する注記（財務諸表の注記。連結・個別）。注記がある会社だけが出力する要素 */
+const GC_NOTE_ELEMENTS = [
   "NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernConsolidatedFinancialStatementsTextBlock",
   "NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernFinancialStatementsTextBlock",
 ];
@@ -69,13 +72,21 @@ function num(facts: Facts, element: string, contexts: string[]): number | null {
   return null;
 }
 
-// 未確認: 「継続企業の前提に関する注記」の実データでの書き方。
-// 重要な疑義の記載があり、かつ「事象又は状況は存在しない」といった否定文でないときだけ true とする。
-const NEGATION = /存在(して(い|お)?り?ません|していない|しません|しない|いない|しておらず|せず)/;
-function indicatesGoingConcern(text: string): boolean {
-  const plain = text.replace(/<[^>]*>/g, "").replace(/\s+/g, "");
-  if (!plain.includes("重要な疑義")) return false;
-  return !NEGATION.test(plain);
+/** 年 + 月/12。月の要素がなければ年のみ（丸めない）。年が取れなければ null */
+function yearsWithMonths(facts: Facts, yearsEl: string, monthsEl: string, contexts: string[]): number | null {
+  const years = num(facts, yearsEl, contexts);
+  if (years === null) return null;
+  const months = num(facts, monthsEl, contexts);
+  return months === null ? years : years + months / 12;
+}
+
+/** タグと空白を除いて中身があるか */
+/** 注記本文が「該当事項はありません」等だけのとき（＝注記なし）にマッチする */
+const NO_NOTE_TEXT = /^該当事項(は)?(ありません|ございません|なし)[。．.]?$/;
+
+function hasContent(text: string): boolean {
+  const body = text.replace(/<[^>]*>/g, "").replace(/[\s\u3000]+/g, "");
+  return body !== "" && !NO_NOTE_TEXT.test(body);
 }
 
 export function extractFacts(csvText: string): EdinetFacts {
@@ -119,19 +130,22 @@ export function extractFacts(csvText: string): EdinetFacts {
   const instant = "CurrentYearInstant";
   const reportingCtx = consolidatedFound ? [instant + NON_CONSOL] : [instant + NON_CONSOL, instant];
   const employees = num(facts, EL.employees, reportingCtx);
-  const averageAge = num(facts, EL.age, [instant + NON_CONSOL, instant]);
-  const averageTenureYears = num(facts, EL.tenure, [instant + NON_CONSOL, instant]);
+  const averageAge = yearsWithMonths(facts, EL.age, EL.ageMonths, [instant + NON_CONSOL, instant]);
+  const averageTenureYears = yearsWithMonths(facts, EL.tenure, EL.tenureMonths, [instant + NON_CONSOL, instant]);
   const averageAnnualSalaryYen = num(facts, EL.salary, [instant + NON_CONSOL, instant]);
 
   const gotAnything =
     [employees, averageAge, averageTenureYears, averageAnnualSalaryYen].some((v) => v !== null) ||
     netIncomeHistory.some((v) => v !== null);
 
+  // 有報が読めている（主要項目が取れた）ときだけ判定する。
+  // 継続企業の前提に関する注記が存在し中身があれば true、要素がなければ false（注記なし）。
+  // 事業等のリスク欄のテキストは誤検出が多いので使わない。
   let goingConcernNote: boolean | null = null;
   if (gotAnything) {
-    goingConcernNote = GC_TEXT_ELEMENTS.some((e) => {
+    goingConcernNote = GC_NOTE_ELEMENTS.some((e) => {
       const m = facts.get(e);
-      return m !== undefined && [...m.values()].some(indicatesGoingConcern);
+      return m !== undefined && [...m.values()].some(hasContent);
     });
   }
 

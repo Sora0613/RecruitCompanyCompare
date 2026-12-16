@@ -27,6 +27,15 @@ describe("parseGbizResponse", () => {
     expect(parseGbizResponse({})).toEqual({ prefecture: null, overtimeHoursPerMonth: null, hasWorkplaceInfo: false });
   });
 
+  it("数値文字列の残業時間も受ける", () => {
+    const mk = (v: unknown) => parseGbizResponse({ "hojin-infos": [{ workplace_info: { base_infos: { month_average_predetermined_overtime_hours: v } } }] }).overtimeHoursPerMonth;
+    expect(mk("12.5")).toBe(12.5);
+    expect(mk(" 8 ")).toBe(8);
+    expect(mk("abc")).toBeNull();
+    expect(mk("")).toBeNull();
+    expect(mk("-3")).toBeNull();
+  });
+
   it("負数・非数は null", () => {
     const r = parseGbizResponse({ "hojin-infos": [{ workplace_info: { base_infos: { month_average_predetermined_overtime_hours: -1 } } }] });
     expect(r.overtimeHoursPerMonth).toBeNull();

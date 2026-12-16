@@ -1,10 +1,10 @@
 // EDINET コードリスト（https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip）
 // 形式（実ファイルで確認）：ZIP 内の EdinetcodeDlInfo.csv、Shift_JIS、カンマ区切り、
 // 1行目＝ダウンロード実行日などのメタ情報、2行目＝見出し、3行目以降＝データ。
-import { unzipSync } from "fflate";
 import { parseDelimited } from "../csv";
 import { createHttpClient, type HttpClient } from "../http";
 import { extractPrefecture } from "../normalize";
+import { unzipCsv } from "../zip";
 
 export const CODELIST_URL = "https://disclosure2dl.edinet-fsa.go.jp/searchdocument/codelist/Edinetcode.zip";
 
@@ -20,10 +20,10 @@ export interface CodeListEntry {
   prefecture: string | null;
 }
 
-/** 5桁の証券コード（末尾は0）→ 4桁 */
+/** 5桁で末尾が0の証券コード → 先頭4桁。それ以外は null */
 export function toSecCode4(code5: string): string | null {
   const c = code5.trim();
-  if (c.length !== 5) return null;
+  if (c.length !== 5 || !c.endsWith("0")) return null;
   return c.slice(0, 4);
 }
 
@@ -82,8 +82,8 @@ export function parseCodeList(text: string): CodeListEntry[] {
 
 export async function fetchCodeList(http: HttpClient = createHttpClient()): Promise<CodeListEntry[]> {
   const res = await http.get(CODELIST_URL);
-  const zip = unzipSync(new Uint8Array(await res.arrayBuffer()));
-  const name = Object.keys(zip).find((n) => n.toLowerCase().endsWith(".csv"));
+  const zip = unzipCsv(new Uint8Array(await res.arrayBuffer()));
+  const name = Object.keys(zip)[0];
   if (!name) throw new Error("EDINETコードリストZIPにCSVがありません");
   return parseCodeList(decodeCodeListCsv(zip[name]!));
 }

@@ -1,8 +1,10 @@
-// 公表事案と上場企業の照合：「正規化した社名の完全一致」＋「都道府県の一致」。
-// 会社側の都道府県が不明（コードリストの所在地に都道府県がなく gBizINFO も取れなかった）場合だけ、
-// 所在地（都道府県を除いた部分）の前方一致で代用する。
+// 公表事案と上場企業の照合。
+//  - 事案名の社名（正規化後）が会社名と完全一致、または
+//  - 事案名が「会社名＋空白や区切り＋事業場名」（例「○○ 東京支店」「○○(株)△△工場」）の形。
+// 所在地・都道府県は条件にしない（本社と別県の支店・工場の事案を拾うため）。
+// 会社名（正規化後）が3文字以下の場合は誤爆を避けるため完全一致のみ。
 import type { Violation } from "../../src/core/types";
-import { extractPrefecture, normalizeCompanyName, stripPrefecture } from "../normalize";
+import { normalizeCompanyName } from "../normalize";
 import type { MhlwCase } from "./parse";
 
 export type { MhlwCase };
@@ -10,9 +12,25 @@ export type { MhlwCase };
 export interface MatchTarget {
   edinetCode: string;
   name: string;
-  prefecture: string | null;
-  /** コードリスト上の所在地（都道府県を含まないことが多い） */
-  address: string;
+}
+
+/** 事業場名付きの照合を許す会社名（正規化後）の最小文字数。これ以下は完全一致のみ */
+const MIN_NAME_LENGTH_FOR_BRANCH_MATCH = 4;
+
+const CORP_FORM_SUFFIX = /(株式会社|有限会社|合同会社|\(株\)|\(有\)|\(合\))$/;
+const SEPARATOR = /[\s　/・、,\-－]/;
+
+/** 事案名を「会社名部分」と「事業場名部分」に分ける候補を返す（空白・区切り記号の位置、法人格の直後） */
+function splitCandidates(rawName: string): string[] {
+  const s = rawName.normalize("NFKC").trim();
+  const out: string[] = [];
+  for (let i = 1; i < s.length; i++) {
+    const head = s.slice(0, i);
+    const rest = s.slice(i).replace(/^[\s　/・、,\-－]+/, "");
+    if (rest === "") continue;
+    if (SEPARATOR.test(s[i]!) || CORP_FORM_SUFFIX.test(head)) out.push(head);
+  }
+  return out;
 }
 
 export function matchViolations(cases: MhlwCase[], targets: MatchTarget[]): Map<string, Violation[]> {
@@ -28,20 +46,21 @@ export function matchViolations(cases: MhlwCase[], targets: MatchTarget[]): Map<
   const result = new Map<string, Violation[]>();
   const seen = new Set<string>();
   for (const c of cases) {
-    const candidates = byName.get(normalizeCompanyName(c.name));
-    if (!candidates) continue;
-    const casePref = extractPrefecture(c.location);
-    const caseRest = stripPrefecture(c.location);
-    for (const t of candidates) {
-      const ok = t.prefecture
-        ? casePref !== null && casePref === t.prefecture
-        : caseRest.length > 0 && stripPrefecture(t.address).startsWith(caseRest);
-      if (!ok) continue;
-      const dedupeKey = `${t.edinetCode}|${c.publishedDate}|${c.law}|${c.summary}`;
+    const found = new Map<string, MatchTarget>();
+    for (const t of byName.get(normalizeCompanyName(c.name)) ?? []) found.set(t.edinetCode, t);
+    for (const head of splitCandidates(c.name)) {
+      const key = normalizeCompanyName(head);
+      if (key.length < MIN_NAME_LENGTH_FOR_BRANCH_MATCH) continue;
+      for (const t of byName.get(key) ?? []) found.set(t.edinetCode, t);
+    }
+    for (const t of found.values()) {
+      const dedupeKey = `${t.edinetCode}|${c.publishedDate}|${c.law}|${c.location}|${c.summary}`;
       if (seen.has(dedupeKey)) continue;
       seen.add(dedupeKey);
       const list = result.get(t.edinetCode) ?? [];
-      list.push({ publishedDate: c.publishedDate, bureau: c.bureau, law: c.law, summary: c.summary });
+      const v: Violation = { publishedDate: c.publishedDate, bureau: c.bureau, law: c.law, summary: c.summary };
+      if (c.location) v.location = c.location;
+      list.push(v);
       result.set(t.edinetCode, list);
     }
   }

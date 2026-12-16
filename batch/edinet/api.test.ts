@@ -1,6 +1,7 @@
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import type { HttpClient } from "../http";
+const RETRY = { sleep: async () => {}, backoffBaseMs: 0 };
 import { EdinetAuthError, fetchCsvText, listAnnualReports, pickLatestPerCompany, weekdaysBack, type AnnualReportRef } from "./api";
 
 function fakeHttp(handler: (url: string) => Response): HttpClient & { urls: string[] } {
@@ -115,13 +116,37 @@ describe("listAnnualReports（異常系・境界値・追加）", () => {
     };
     await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toMatchObject({ status: 500 });
   });
-  it("HTTP 200 の {StatusCode:429} は汎用エラー（コードとメッセージを含む）", async () => {
+  it("HTTP 200 の {StatusCode:429} は再試行し、使い切ったらコードとメッセージを含む例外", async () => {
     const http = fakeHttp(() => json({ StatusCode: 429, message: "Rate limit" }));
-    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/429.*Rate limit/);
+    await expect(listAnnualReports(http, "KEY", "2026-06-20", RETRY)).rejects.toThrow(/429.*Rate limit/);
+    expect(http.urls).toHaveLength(4);
   });
-  it("StatusCode はあるが message がなくても落ちずに例外", async () => {
+  it("StatusCode はあるが message がなくても落ちずに例外（5xx は再試行）", async () => {
     const http = fakeHttp(() => json({ StatusCode: 500 }));
-    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/500/);
+    await expect(listAnnualReports(http, "KEY", "2026-06-20", RETRY)).rejects.toThrow(/500/);
+    expect(http.urls).toHaveLength(4);
+  });
+  it("本文の {StatusCode:429} のあと成功すれば結果を返す（指数バックオフで待つ）", async () => {
+    const seq = [json({ StatusCode: 429, message: "x" }), json({ metadata: { status: "503" } }), json({ metadata: { status: "200" }, results: [] })];
+    const http = fakeHttp(() => seq.shift()!);
+    const waits: number[] = [];
+    expect(await listAnnualReports(http, "KEY", "2026-06-20", { sleep: async (ms) => void waits.push(ms), backoffBaseMs: 100 })).toEqual([]);
+    expect(waits).toEqual([100, 200]);
+  });
+  it("metadata.status 429/5xx も一時エラーとして再試行する", async () => {
+    const http = fakeHttp(() => json({ metadata: { status: "429", message: "Too Many" } }));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20", RETRY)).rejects.toThrow(/429/);
+    expect(http.urls).toHaveLength(4);
+  });
+  it("401 は再試行しない", async () => {
+    const http = fakeHttp(() => json({ StatusCode: 401, message: "denied" }));
+    await expect(listAnnualReports(http, "BAD", "2026-06-20", RETRY)).rejects.toBeInstanceOf(EdinetAuthError);
+    expect(http.urls).toHaveLength(1);
+  });
+  it("404 など恒久エラーも再試行しない", async () => {
+    const http = fakeHttp(() => json({ metadata: { status: "404", message: "Not Found" } }));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20", RETRY)).rejects.toThrow(/404/);
+    expect(http.urls).toHaveLength(1);
   });
   it("metadata がない本文は status undefined でエラー", async () => {
     const http = fakeHttp(() => json({}));
@@ -160,6 +185,13 @@ describe("listAnnualReports（異常系・境界値・追加）", () => {
   });
 });
 
+describe("weekdaysBack（JST 基準）", () => {
+  it("UTC ではまだ前日でも JST の日付を基準にする", () => {
+    // 2026-12-15T16:00Z = JST 2026-12-16 01:00（水曜）
+    expect(weekdaysBack(new Date("2026-12-15T16:00:00Z"), 2)).toEqual(["2026-12-16", "2026-12-15"]);
+  });
+});
+
 describe("weekdaysBack（境界値・追加）", () => {
   it("days=0 なら空", () => {
     expect(weekdaysBack(new Date("2026-12-16T00:00:00Z"), 0)).toEqual([]);
@@ -190,9 +222,21 @@ describe("fetchCsvText（異常系・追加）", () => {
     const http = fakeHttp(() => json({ StatusCode: 401, message: "denied" }));
     await expect(fetchCsvText(http, "BAD", "S1")).rejects.toBeInstanceOf(EdinetAuthError);
   });
-  it("JSON 応答の StatusCode 429（metadata なし）はコードとメッセージを含む例外", async () => {
+  it("JSON 応答の StatusCode 429（metadata なし）は再試行し、使い切ったらコードとメッセージを含む例外", async () => {
     const http = fakeHttp(() => json({ StatusCode: 429, message: "slow down" }));
-    await expect(fetchCsvText(http, "KEY", "S1")).rejects.toThrow(/S1.*429.*slow down/);
+    await expect(fetchCsvText(http, "KEY", "S1", RETRY)).rejects.toThrow(/S1.*429.*slow down/);
+    expect(http.urls).toHaveLength(4);
+  });
+  it("JSON 応答の 429 のあと ZIP が返れば成功する", async () => {
+    const zip = zipSync({ "x/jpcrp030000-asr-1.csv": new Uint8Array(Buffer.from("ok", "utf16le")) });
+    const seq: Response[] = [json({ StatusCode: 429, message: "x" }), new Response(zip)];
+    const http = fakeHttp(() => seq.shift()!);
+    expect(await fetchCsvText(http, "KEY", "S1", RETRY)).toBe("ok");
+  });
+  it("上限を超える CSV は例外", async () => {
+    const zip = zipSync({ "a/jpcrp030000-asr-1.csv": new Uint8Array(Buffer.from("0123456789", "utf16le")) });
+    const http = fakeHttp(() => new Response(zip));
+    await expect(fetchCsvText(http, "KEY", "S1", { ...RETRY, maxUnzipBytes: 4 })).rejects.toThrow(/上限/);
   });
   it("JSON 応答で何も情報がなくても例外（docId を含む）", async () => {
     const http = fakeHttp(() => json({}));

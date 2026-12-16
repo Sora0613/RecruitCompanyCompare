@@ -5,6 +5,7 @@ import type { EdinetFacts } from "./edinet/xbrlCsv";
 import type { GbizResult } from "./gbiz";
 import { matchViolations } from "./mhlw/match";
 import type { MhlwCase } from "./mhlw/parse";
+import { jstDateString, toJstIso } from "./time";
 
 export interface BuildInput {
   codelist: CodeListEntry[];
@@ -17,7 +18,7 @@ export interface BuildInput {
 }
 
 export function buildDataset(input: BuildInput): Dataset {
-  const fetchedAt = input.now.toISOString().slice(0, 10);
+  const fetchedAt = jstDateString(input.now);
 
   const prefectures = new Map<string, string | null>();
   for (const e of input.codelist) {
@@ -27,12 +28,7 @@ export function buildDataset(input: BuildInput): Dataset {
   const violations = input.mhlw
     ? matchViolations(
         input.mhlw.cases,
-        input.codelist.map((e) => ({
-          edinetCode: e.edinetCode,
-          name: e.name,
-          prefecture: prefectures.get(e.edinetCode) ?? null,
-          address: e.address,
-        })),
+        input.codelist.map((e) => ({ edinetCode: e.edinetCode, name: e.name })),
       )
     : new Map();
 
@@ -68,7 +64,7 @@ export function buildDataset(input: BuildInput): Dataset {
   companies.sort((a, b) => (a.secCode ?? "~").localeCompare(b.secCode ?? "~") || a.edinetCode.localeCompare(b.edinetCode));
 
   return {
-    generatedAt: input.now.toISOString(),
+    generatedAt: toJstIso(input.now),
     mhlwAsOf: input.mhlw?.asOf ?? null,
     isMock: false,
     companies,

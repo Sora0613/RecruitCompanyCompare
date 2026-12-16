@@ -90,31 +90,52 @@ describe("extractFacts", () => {
     expect(extractFacts(toCsv(rows)).employees).toBe(1234);
   });
 
-  describe("GC注記", () => {
-    it("事業等のリスクに「重要な疑義…状況が存在」とあれば true", () => {
-      const rows = [
-        row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10"),
-        row(`${P}MaterialMattersRelatingToGoingConcernEtcBusinessRisksTextBlock`, "FilingDateInstant", "継続企業の前提に重要な疑義を生じさせるような状況が存在しております。"),
-      ];
-      expect(extractFacts(toCsv(rows)).goingConcernNote).toBe(true);
+  describe("平均年齢・平均勤続の月数", () => {
+    const AGE = "AverageAgeYearsInformationAboutReportingCompanyInformationAboutEmployees";
+    const AGE_M = "AverageAgeMonthsInformationAboutReportingCompanyInformationAboutEmployees";
+    const TEN = "AverageLengthOfServiceYearsInformationAboutReportingCompanyInformationAboutEmployees";
+    const TEN_M = "AverageLengthOfServiceMonthsInformationAboutReportingCompanyInformationAboutEmployees";
+    const C = "CurrentYearInstant_NonConsolidatedMember";
+    it("Months 要素があれば Years + Months/12（丸めない）", () => {
+      const f = extractFacts(toCsv([row(P + AGE, C, "36"), row(P + AGE_M, C, "9"), row(P + TEN, C, "15"), row(P + TEN_M, C, "4")]));
+      expect(f.averageAge).toBe(36.75);
+      expect(f.averageTenureYears).toBe(15 + 4 / 12);
     });
-    it("連結注記ブロックに疑義の記載があれば true", () => {
-      const rows = [
-        row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10"),
-        row(`${P}NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernConsolidatedFinancialStatementsTextBlock`, "CurrentYearDuration", "継続企業の前提に重要な疑義を生じさせる事象又は状況が存在し…"),
-      ];
-      expect(extractFacts(toCsv(rows)).goingConcernNote).toBe(true);
+    it("Months がなければ Years のみ、Months が数値でなければ無視", () => {
+      expect(extractFacts(toCsv([row(P + AGE, C, "36.9")])).averageAge).toBe(36.9);
+      expect(extractFacts(toCsv([row(P + AGE, C, "36"), row(P + AGE_M, C, "-")])).averageAge).toBe(36);
     });
-    it("「存在しない」との否定文や該当なしは false", () => {
-      const rows = [
-        row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10"),
-        row(`${P}MaterialMattersRelatingToGoingConcernEtcBusinessRisksTextBlock`, "FilingDateInstant", "継続企業の前提に重要な疑義を生じさせるような事象又は状況は存在しておりません。"),
-        row(`${P}NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernConsolidatedFinancialStatementsTextBlock`, "CurrentYearDuration", "該当事項はありません。"),
-      ];
-      expect(extractFacts(toCsv(rows)).goingConcernNote).toBe(false);
+    it("Years がなく Months だけなら null", () => {
+      expect(extractFacts(toCsv([row(P + AGE_M, C, "9"), row(P + "NumberOfEmployees", C, "10")])).averageAge).toBeNull();
     });
-    it("ブロックがなければ false、主要項目が1つも取れない CSV は null", () => {
-      expect(extractFacts(toCsv([row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10")])).goingConcernNote).toBe(false);
+  });
+
+  describe("GC注記（財務諸表の注記ブロックの有無だけで判定）", () => {
+    const NOTE_C = `${P}NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernConsolidatedFinancialStatementsTextBlock`;
+    const NOTE_N = `${P}NotesUncertaintiesOfEntitysAbilityToContinueAsGoingConcernFinancialStatementsTextBlock`;
+    const RISK = `${P}MaterialMattersRelatingToGoingConcernEtcBusinessRisksTextBlock`;
+    const emp = row(`${P}NumberOfEmployees`, "CurrentYearInstant", "10");
+    it("連結の注記ブロックがあり中身があれば true", () => {
+      expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", "継続企業の前提に重要な疑義を生じさせる事象又は状況が存在し…")])).goingConcernNote).toBe(true);
+    });
+    it("個別の注記ブロックでも true", () => {
+      expect(extractFacts(toCsv([emp, row(NOTE_N, "CurrentYearDuration", "<p>当社は継続企業の前提に重要な疑義…</p>")])).goingConcernNote).toBe(true);
+    });
+    it("注記ブロックが空（空白・タグのみ）なら false", () => {
+      expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", "  <p> </p> ")])).goingConcernNote).toBe(false);
+    });
+    it("注記ブロックが「該当事項はありません」等だけなら false", () => {
+      for (const text of ["該当事項はありません。", "<p>該当事項なし</p>", "  該当事項はございません。 "]) {
+        expect(extractFacts(toCsv([emp, row(NOTE_C, "CurrentYearDuration", text)])).goingConcernNote).toBe(false);
+      }
+    });
+    it("事業等のリスク欄のテキストは判定に使わない（該当事項なし・認められない・疑義の記載があっても false）", () => {
+      for (const text of ["該当事項はありません。", "継続企業の前提に重要な疑義を生じさせるような事象又は状況は認められません。", "重要な疑義を生じさせるような状況が存在しております。"]) {
+        expect(extractFacts(toCsv([emp, row(RISK, "FilingDateInstant", text)])).goingConcernNote).toBe(false);
+      }
+    });
+    it("注記要素が無ければ false、主要項目が1つも取れない CSV は null", () => {
+      expect(extractFacts(toCsv([emp])).goingConcernNote).toBe(false);
       expect(extractFacts(toCsv([row(`${P}Other`, "CurrentYearInstant", "1")])).goingConcernNote).toBeNull();
     });
   });

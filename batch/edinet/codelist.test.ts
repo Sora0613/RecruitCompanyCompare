@@ -9,6 +9,9 @@ describe("toSecCode4", () => {
     expect(toSecCode4("13760")).toBe("1376");
     expect(toSecCode4("130A0")).toBe("130A");
   });
+  it("末尾が0でない5桁は null", () => {
+    expect(toSecCode4("13761")).toBeNull();
+  });
   it("空・不正は null", () => {
     expect(toSecCode4("")).toBeNull();
     expect(toSecCode4("123")).toBeNull();

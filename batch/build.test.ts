@@ -39,7 +39,7 @@ describe("buildDataset", () => {
   it("各ソースを結合して Company を作る", () => {
     const d = buildDataset(base());
     expect(d.isMock).toBe(false);
-    expect(d.generatedAt).toBe("2026-12-16T03:00:00.000Z");
+    expect(d.generatedAt).toBe("2026-12-16T12:00:00+09:00");
     expect(d.mhlwAsOf).toBe("2026-11-30");
     expect(d.companies).toHaveLength(1);
     expect(d.companies[0]).toEqual({
@@ -58,7 +58,7 @@ describe("buildDataset", () => {
       goingConcernNote: false,
       overtimeHoursPerMonth: 18.5,
       paidLeaveRate: null,
-      violations: [{ publishedDate: "2026-05-01", bureau: "東京労働局", law: "労基法32", summary: "違反" }],
+      violations: [{ publishedDate: "2026-05-01", bureau: "東京労働局", law: "労基法32", summary: "違反", location: "東京都千代田区" }],
       sources: { edinet: { docId: "S100", periodEnd: "2026-03-31" }, gbiz: { fetchedAt: "2026-12-16" } },
     });
   });
@@ -93,10 +93,10 @@ describe("buildDataset", () => {
     expect(d.companies[0]!.overtimeHoursPerMonth).toBeNull();
   });
 
-  it("gBizINFOの都道府県で補ってから公表事案を照合する", () => {
-    // コードリストに都道府県がなく、gBiz で「大阪府」と分かった会社に東京の事案は付かない
+  it("公表事案は所在地に関係なく社名で照合する（別県の事案も付く）", () => {
     const d = buildDataset(base({ gbiz: new Map([["E1", { prefecture: "大阪府", overtimeHoursPerMonth: null, hasWorkplaceInfo: false }]]) }));
-    expect(d.companies[0]!.violations).toEqual([]);
+    expect(d.companies[0]!.violations).toHaveLength(1);
+    expect(d.companies[0]!.violations[0]!.location).toBe("東京都千代田区");
   });
 
   it("証券コード順に並べる", () => {

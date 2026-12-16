@@ -3,11 +3,44 @@
 //  - 書類取得: GET https://api.edinet-fsa.go.jp/api/v2/documents/{docID}?type=5&Subscription-Key=KEY （CSV は ZIP）
 //  - エラー時も HTTP 200 のことがあり、書類一覧は JSON の metadata.status、
 //    認証エラー(401)・429 は {"StatusCode":401,...} 形式。書類取得は Content-Type で成否を判定する。
-import { unzipSync } from "fflate";
 import { HttpError, type HttpClient } from "../http";
+import { toJstShifted } from "../time";
+import { MAX_UNZIP_BYTES, unzipCsv } from "../zip";
 import { decodeUtf16Csv } from "./xbrlCsv";
 
 const BASE = "https://api.edinet-fsa.go.jp/api/v2";
+
+/** 本文に書かれる一時エラー（429・5xx）の再試行設定 */
+export interface RetryOptions {
+  sleep?: (ms: number) => Promise<void>;
+  /** 再試行回数の上限（最初の1回は含まない） */
+  maxRetries?: number;
+  backoffBaseMs?: number;
+  /** ZIP 内 CSV の展開サイズ上限（バイト） */
+  maxUnzipBytes?: number;
+}
+
+/** HTTP 200 の本文で返される一時エラー（429 / 5xx）。バックオフ再試行の対象 */
+class TransientBodyError extends Error {}
+
+function isTransientStatus(code: number | string | undefined): boolean {
+  const n = typeof code === "string" ? Number(code) : code;
+  return n !== undefined && Number.isInteger(n) && (n === 429 || n >= 500);
+}
+
+async function withBodyRetry<T>(opts: RetryOptions, fn: () => Promise<T>): Promise<T> {
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
+  const maxRetries = opts.maxRetries ?? 3;
+  const base = opts.backoffBaseMs ?? 1000;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (!(e instanceof TransientBodyError) || attempt >= maxRetries) throw e;
+      await sleep(base * 2 ** attempt);
+    }
+  }
+}
 
 /** HTTP 401 も認証エラーとして扱う（仕様書は 200 + JSON の形も示している） */
 async function getOrAuthError(http: HttpClient, url: string): Promise<Response> {
@@ -36,11 +69,12 @@ export interface AnnualReportRef {
   submittedAt: string;
 }
 
-/** base（含む）から days 日遡った範囲の平日（YYYY-MM-DD）を新しい順に返す。UTC 基準 */
+/** base（含む）から days 日遡った範囲の平日（YYYY-MM-DD）を新しい順に返す。JST 基準 */
 export function weekdaysBack(base: Date, days: number): string[] {
   const out: string[] = [];
+  const jst = toJstShifted(base); // EDINET の提出日は日本時間
   for (let i = 0; i < days; i++) {
-    const d = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate() - i));
+    const d = new Date(Date.UTC(jst.getUTCFullYear(), jst.getUTCMonth(), jst.getUTCDate() - i));
     const dow = d.getUTCDay();
     if (dow === 0 || dow === 6) continue;
     out.push(d.toISOString().slice(0, 10));
@@ -58,19 +92,28 @@ interface RawResult {
   withdrawalStatus?: string | null;
 }
 
-export async function listAnnualReports(http: HttpClient, apiKey: string, date: string): Promise<AnnualReportRef[]> {
+export async function listAnnualReports(http: HttpClient, apiKey: string, date: string, retry: RetryOptions = {}): Promise<AnnualReportRef[]> {
   const url = `${BASE}/documents.json?date=${date}&type=2&Subscription-Key=${encodeURIComponent(apiKey)}`;
-  const res = await getOrAuthError(http, url);
-  const body = (await res.json()) as {
-    StatusCode?: number;
-    message?: string;
-    metadata?: { status?: string; message?: string };
-    results?: RawResult[];
-  };
-  if (body.StatusCode === 401) throw new EdinetAuthError();
-  if (body.StatusCode !== undefined) throw new Error(`EDINET API エラー ${body.StatusCode}: ${body.message ?? ""}`);
-  const status = body.metadata?.status;
-  if (status !== "200") throw new Error(`EDINET 書類一覧 ${date}: status ${status} ${body.metadata?.message ?? ""}`);
+  const body = await withBodyRetry(retry, async () => {
+    const res = await getOrAuthError(http, url);
+    const b = (await res.json()) as {
+      StatusCode?: number;
+      message?: string;
+      metadata?: { status?: string; message?: string };
+      results?: RawResult[];
+    };
+    if (b.StatusCode === 401) throw new EdinetAuthError();
+    if (b.StatusCode !== undefined) {
+      const msg = `EDINET API エラー ${b.StatusCode}: ${b.message ?? ""}`;
+      throw isTransientStatus(b.StatusCode) ? new TransientBodyError(msg) : new Error(msg);
+    }
+    const status = b.metadata?.status;
+    if (status !== "200") {
+      const msg = `EDINET 書類一覧 ${date}: status ${status} ${b.metadata?.message ?? ""}`;
+      throw isTransientStatus(status) ? new TransientBodyError(msg) : new Error(msg);
+    }
+    return b;
+  });
 
   const out: AnnualReportRef[] = [];
   for (const r of body.results ?? []) {
@@ -93,17 +136,22 @@ export function pickLatestPerCompany(refs: AnnualReportRef[]): Map<string, Annua
 }
 
 /** 書類取得 API type=5 → ZIP 内の有報CSV を UTF-16LE として復号した文字列 */
-export async function fetchCsvText(http: HttpClient, apiKey: string, docId: string): Promise<string> {
+export async function fetchCsvText(http: HttpClient, apiKey: string, docId: string, retry: RetryOptions = {}): Promise<string> {
   const url = `${BASE}/documents/${encodeURIComponent(docId)}?type=5&Subscription-Key=${encodeURIComponent(apiKey)}`;
-  const res = await getOrAuthError(http, url);
-  const ctype = res.headers.get("content-type") ?? "";
-  if (ctype.includes("json")) {
-    const body = (await res.json()) as { StatusCode?: number; metadata?: { status?: string; message?: string }; message?: string };
-    if (body.StatusCode === 401) throw new EdinetAuthError();
-    throw new Error(`EDINET 書類取得 ${docId}: ${body.metadata?.status ?? body.StatusCode} ${body.metadata?.message ?? body.message ?? ""}`);
-  }
-  const files = unzipSync(new Uint8Array(await res.arrayBuffer()));
-  const names = Object.keys(files).filter((n) => n.toLowerCase().endsWith(".csv"));
+  const bytes = await withBodyRetry(retry, async () => {
+    const res = await getOrAuthError(http, url);
+    const ctype = res.headers.get("content-type") ?? "";
+    if (ctype.includes("json")) {
+      const body = (await res.json()) as { StatusCode?: number; metadata?: { status?: string; message?: string }; message?: string };
+      if (body.StatusCode === 401) throw new EdinetAuthError();
+      const code = body.metadata?.status ?? body.StatusCode;
+      const msg = `EDINET 書類取得 ${docId}: ${code} ${body.metadata?.message ?? body.message ?? ""}`;
+      throw isTransientStatus(code) ? new TransientBodyError(msg) : new Error(msg);
+    }
+    return new Uint8Array(await res.arrayBuffer());
+  });
+  const files = unzipCsv(bytes, retry.maxUnzipBytes ?? MAX_UNZIP_BYTES);
+  const names = Object.keys(files);
   // 未確認: ZIP 内の CSV ファイル名（XBRL_TO_CSV/jpcrp030000-asr-… .csv を想定）。
   // 該当名がなければ監査報告書(jpaud)以外で最大のCSVを使う。
   const name =

@@ -69,3 +69,64 @@ describe("checkCoverage（境界値・追加）", () => {
     expect(checkCoverage(1, 0).ok).toBe(false);
   });
 });
+
+import { MIN_COMPANY_RATIO, MIN_COVERAGE_RATIO, MIN_PREVIOUS_RATIO, checkAgainstPrevious, summarizeDataset, type DatasetSummary } from "./guard";
+
+describe("安全装置の閾値", () => {
+  it("80%/50%/70% を名前付き定数で持つ", () => {
+    expect(MIN_COMPANY_RATIO).toBe(0.8);
+    expect(MIN_COVERAGE_RATIO).toBe(0.5);
+    expect(MIN_PREVIOUS_RATIO).toBe(0.7);
+  });
+});
+
+describe("summarizeDataset", () => {
+  it("会社数・EDINET の値がある会社数・overtime 非 null の会社数・公表事案の総数を数える", () => {
+    const co = (o: Record<string, unknown>) => ({ sources: {}, overtimeHoursPerMonth: null, violations: [], ...o });
+    const s = summarizeDataset({
+      companies: [
+        co({ sources: { edinet: { docId: "S", periodEnd: "2026-03-31" } }, overtimeHoursPerMonth: 0, violations: [{}, {}] }),
+        co({ overtimeHoursPerMonth: 10 }),
+        co({}),
+      ],
+    } as never);
+    expect(s).toEqual({ companies: 3, withEdinet: 1, withOvertime: 2, violations: 2 });
+  });
+});
+
+describe("checkAgainstPrevious", () => {
+  const prev: DatasetSummary = { companies: 100, withEdinet: 90, withOvertime: 50, violations: 200 };
+  const next = (o: Partial<DatasetSummary> = {}): DatasetSummary => ({ ...prev, ...o });
+  it("前回データがなければ会社数チェックのみ", () => {
+    expect(checkAgainstPrevious(null, { companies: 10, withEdinet: 10, withOvertime: 0, violations: 0 }).ok).toBe(true);
+    expect(checkAgainstPrevious(null, { companies: 0, withEdinet: 0, withOvertime: 0, violations: 0 }).ok).toBe(false);
+  });
+  it("変わらなければ OK、ちょうど70%も OK", () => {
+    expect(checkAgainstPrevious(prev, next()).ok).toBe(true);
+    expect(checkAgainstPrevious(prev, next({ withEdinet: 63, withOvertime: 35, violations: 140 })).ok).toBe(true);
+  });
+  it("会社数が80%未満なら NG", () => {
+    expect(checkAgainstPrevious(prev, next({ companies: 79 })).ok).toBe(false);
+  });
+  it("EDINET の値がある会社数が70%未満に急減したら NG", () => {
+    const r = checkAgainstPrevious(prev, next({ withEdinet: 62 }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/有価証券報告書/);
+  });
+  it("overtime 非 null の会社数が70%未満に急減したら NG", () => {
+    const r = checkAgainstPrevious(prev, next({ withOvertime: 34 }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/残業/);
+  });
+  it("公表事案の総数が70%未満に急減したら NG", () => {
+    const r = checkAgainstPrevious(prev, next({ violations: 139 }));
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/公表事案/);
+  });
+  it("前回が0件の項目は比較しない", () => {
+    expect(checkAgainstPrevious({ ...prev, withOvertime: 0, violations: 0 }, next({ withOvertime: 0, violations: 0 })).ok).toBe(true);
+  });
+  it("カバレッジ（50%未満）も見る", () => {
+    expect(checkAgainstPrevious(null, { companies: 100, withEdinet: 49, withOvertime: 0, violations: 0 }).ok).toBe(false);
+  });
+});

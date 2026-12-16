@@ -21,11 +21,17 @@ interface RawInfo {
   workplace_info?: { base_infos?: { month_average_predetermined_overtime_hours?: unknown } };
 }
 
+/** 数値、または数値文字列（"12.5"）を受ける。負数・非数は null */
+function parseOvertime(raw: unknown): number | null {
+  const n = typeof raw === "number" ? raw : typeof raw === "string" && /^\s*\d+(\.\d+)?\s*$/.test(raw) ? Number(raw) : NaN;
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
 export function parseGbizResponse(body: unknown): GbizResult {
   const info = ((body as { "hojin-infos"?: RawInfo[] } | null)?.["hojin-infos"] ?? [])[0];
   if (!info) return { ...EMPTY };
   const raw = info.workplace_info?.base_infos?.month_average_predetermined_overtime_hours;
-  const overtime = typeof raw === "number" && Number.isFinite(raw) && raw >= 0 ? raw : null;
+  const overtime = parseOvertime(raw);
   return {
     prefecture: info.location ? extractPrefecture(info.location) : null,
     overtimeHoursPerMonth: overtime,

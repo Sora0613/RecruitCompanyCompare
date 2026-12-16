@@ -6,35 +6,77 @@ on:
     - cron: "0 18 * * 0"
   workflow_dispatch:
 
+# 既定は最小権限。ジョブごとに必要な権限だけ付ける
 permissions:
-  contents: write
-  actions: write
+  contents: read
 
 concurrency:
   group: update-data
   cancel-in-progress: false
 
 jobs:
-  update:
+  # データ収集：シークレットを使うが、書き込み権限（contents: write）は持たない
+  collect:
     runs-on: ubuntu-latest
     timeout-minutes: 240
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
           node-version: 24
           cache: npm
 
-      - run: npm ci
+      # 依存パッケージの install スクリプトは実行しない（シークレットを使うジョブのため）
+      - run: npm ci --ignore-scripts
 
-      # バッチが失敗（非ゼロ終了）した場合、またはデータが前回の80%未満の場合は
-      # companies.json を書き換えずにここで止まる（後続のコミットは実行されない）
+      # 有報CSVの抽出結果キャッシュ（docID は不変なので再利用して安全）。
+      # 同じキーでは上書き保存できないため、run_id 付きのキーで毎回保存し、restore-keys で最新を復元する
+      - name: Restore EDINET cache
+        uses: actions/cache@v6
+        with:
+          path: batch/.cache/edinet
+          key: edinet-facts-${{ github.run_id }}
+          restore-keys: |
+            edinet-facts-
+
+      # バッチが失敗（非ゼロ終了）した場合、または安全装置に引っかかった場合は
+      # companies.json を書き換えずにここで止まる（後続ジョブは実行されない）
       - name: Collect data
         run: npm run batch
         env:
           EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}
           GBIZINFO_API_TOKEN: ${{ secrets.GBIZINFO_API_TOKEN }}
+
+      - name: Test
+        run: npx vitest run
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: companies-json
+          path: public/data/companies.json
+          if-no-files-found: error
+          retention-days: 3
+
+  # コミット：シークレットは使わない。受け取ったファイルをコミットして配信を起動する
+  commit:
+    needs: collect
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: companies-json
+          path: public/data
 
       - name: Commit and push if changed
         id: commit
@@ -54,6 +96,7 @@ jobs:
       # GITHUB_TOKEN による push では他のワークフローが起動しないため、配信を明示的に起動する
       - name: Trigger deploy
         if: steps.commit.outputs.changed == 'true'
-        run: gh workflow run deploy.yml --ref "${{ github.ref_name }}"
+        run: gh workflow run deploy.yml --ref "$REF_NAME"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REF_NAME: ${{ github.ref_name }}
