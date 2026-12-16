@@ -53,7 +53,7 @@ describe("fetchGbizWorkplace", () => {
     };
     const r = await fetchGbizWorkplace(http, "TOKEN", "1234567890123");
     expect(r.prefecture).toBe("大阪府");
-    expect(calls[0]!.url).toBe("https://info.gbiz.go.jp/hojin/v2/hojin/1234567890123");
+    expect(calls[0]!.url).toBe("https://api.info.gbiz.go.jp/hojin/v2/hojin/1234567890123");
     expect(calls[0]!.headers).toEqual({ "X-hojinInfo-api-token": "TOKEN", Accept: "application/json" });
   });
 

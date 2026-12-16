@@ -1,12 +1,12 @@
-// gBizINFO REST API v2（Swagger の api-docs https://info.gbiz.go.jp/hojin/v3/api-docs で確認）
-//  - GET https://info.gbiz.go.jp/hojin/v2/hojin/{corporate_number}  ヘッダ X-hojinInfo-api-token
+// gBizINFO REST API v2（Swagger の api-docs https://api.info.gbiz.go.jp/hojin/v3/api-docs/v2 で確認（2026-12-16））
+//  - GET https://api.info.gbiz.go.jp/hojin/v2/hojin/{corporate_number}  ヘッダ X-hojinInfo-api-token
 //  - レスポンス hojin-infos[0]: location（本社所在地）、workplace_info.base_infos.month_average_predetermined_overtime_hours（月平均所定外労働時間）
 //  - 注意: 職場情報の項目一覧（base_infos / compatibility_of_childcare_and_work / women_activity_infos）に
 //    「有給休暇取得率」に当たる項目は存在しない。そのため paidLeaveRate は常に null になる。
 import { HttpError, type HttpClient } from "./http";
 import { extractPrefecture } from "./normalize";
 
-const BASE = "https://info.gbiz.go.jp/hojin/v2/hojin";
+const BASE = "https://api.info.gbiz.go.jp/hojin/v2/hojin";
 
 export interface GbizResult {
   prefecture: string | null;
