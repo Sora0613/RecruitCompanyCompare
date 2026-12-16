@@ -28,7 +28,10 @@ const ERA_BASE: Record<string, number> = { R: 2018, H: 1988, S: 1925, T: 1911 };
 const KANJI_ERA: Record<string, number> = { 令和: 2018, 平成: 1988, 昭和: 1925, 大正: 1911 };
 
 function ymd(y: number, m: number, d: number): string | null {
-  if (m < 1 || m > 12 || d < 1 || d > 31) return null;
+  if (m < 1 || m > 12 || d < 1) return null;
+  // 月ごとの日数で検証する（2/30 や 4/31 のような実在しない日付を弾く）
+  const daysInMonth = new Date(Date.UTC(y, m, 0)).getUTCDate();
+  if (d > daysInMonth) return null;
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 

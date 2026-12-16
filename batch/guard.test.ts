@@ -25,3 +25,47 @@ describe("checkCoverage", () => {
     expect(checkCoverage(100, 50).ok).toBe(true);
   });
 });
+
+describe("checkCompanyCount（境界値・追加）", () => {
+  it("80%ちょうど未満（79.99社相当）は NG、ちょうど80%は OK", () => {
+    expect(checkCompanyCount(1000, 800).ok).toBe(true);
+    expect(checkCompanyCount(1000, 799).ok).toBe(false);
+  });
+  it("前回があっても0社は NG で理由は「0」", () => {
+    const r = checkCompanyCount(100, 0);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/0/);
+  });
+  it("負数は NG", () => {
+    expect(checkCompanyCount(null, -1).ok).toBe(false);
+  });
+  it("前回が0社でも新規が1社以上なら OK", () => {
+    expect(checkCompanyCount(0, 1).ok).toBe(true);
+  });
+  it("前回1社・今回1社は OK", () => {
+    expect(checkCompanyCount(1, 1).ok).toBe(true);
+  });
+  it("OK のとき reason は付かない", () => {
+    expect(checkCompanyCount(100, 100).reason).toBeUndefined();
+  });
+});
+
+describe("checkCoverage（境界値・追加）", () => {
+  it("0社は OK（割合を判定しない）", () => {
+    expect(checkCoverage(0, 0).ok).toBe(true);
+  });
+  it("全社取れていれば OK", () => {
+    expect(checkCoverage(10, 10).ok).toBe(true);
+  });
+  it("奇数社の半分未満（3社中1社）は NG で件数が理由に入る", () => {
+    const r = checkCoverage(3, 1);
+    expect(r.ok).toBe(false);
+    expect(r.reason).toMatch(/1\/3/);
+  });
+  it("奇数社で半分以上（3社中2社）は OK", () => {
+    expect(checkCoverage(3, 2).ok).toBe(true);
+  });
+  it("1社中0社は NG", () => {
+    expect(checkCoverage(1, 0).ok).toBe(false);
+  });
+});

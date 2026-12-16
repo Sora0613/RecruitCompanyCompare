@@ -64,3 +64,96 @@ describe("createHttpClient", () => {
     expect((await c.get("https://example.com/x")).status).toBe(200);
   });
 });
+
+import { afterEach } from "vitest";
+import { redactUrl } from "./http";
+
+describe("redactUrl", () => {
+  it("Subscription-Key の値を伏せ、他のクエリは残す", () => {
+    expect(redactUrl("https://x/api?date=2026-01-01&Subscription-Key=SECRET&type=2")).toBe(
+      "https://x/api?date=2026-01-01&Subscription-Key=***&type=2",
+    );
+  });
+  it("大文字小文字を区別しない", () => {
+    expect(redactUrl("https://x/?subscription-key=SECRET")).toBe("https://x/?subscription-key=***");
+  });
+  it("キーがなければそのまま", () => {
+    expect(redactUrl("https://x/a?b=1")).toBe("https://x/a?b=1");
+  });
+  it("キーが空でも落ちない", () => {
+    expect(redactUrl("https://x/?Subscription-Key=")).toBe("https://x/?Subscription-Key=***");
+  });
+});
+
+describe("createHttpClient（エラー時のキー秘匿・上限・既定値）", () => {
+  const KEY_URL = "https://x/api?Subscription-Key=SECRET";
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it("HttpError のメッセージに API キーが出ない", async () => {
+    const c = createHttpClient({ fetch: async () => res(404), sleep: async () => {}, delayMs: 0 });
+    const e = (await c.get(KEY_URL).catch((x) => x)) as HttpError;
+    expect(e.message).not.toContain("SECRET");
+    expect(e.message).toContain("***");
+  });
+  it("リトライ上限到達時のエラー（5xx）にも API キーが出ない", async () => {
+    const c = createHttpClient({ fetch: async () => res(503), sleep: async () => {}, delayMs: 0 });
+    const e = (await c.get(KEY_URL).catch((x) => x)) as HttpError;
+    expect(e).toBeInstanceOf(HttpError);
+    expect(e.status).toBe(503);
+    expect(e.message).not.toContain("SECRET");
+  });
+  it("ネットワーク例外が続いて上限到達したらキーを伏せた Error を投げる", async () => {
+    const fetchFn = vi.fn(async () => {
+      throw new TypeError("boom");
+    });
+    const c = createHttpClient({ fetch: fetchFn, sleep: async () => {}, delayMs: 0 });
+    const e = (await c.get(KEY_URL).catch((x) => x)) as Error;
+    expect(fetchFn).toHaveBeenCalledTimes(4);
+    expect(e.message).toMatch(/network error/);
+    expect(e.message).toContain("boom");
+    expect(e.message).not.toContain("SECRET");
+  });
+  it("maxRetries=0 なら1回で諦める", async () => {
+    const fetchFn = vi.fn(async () => res(500));
+    const c = createHttpClient({ fetch: fetchFn, sleep: async () => {}, delayMs: 0, maxRetries: 0 });
+    await expect(c.get("https://x/")).rejects.toMatchObject({ status: 500 });
+    expect(fetchFn).toHaveBeenCalledTimes(1);
+  });
+  it("バックオフは base * 2^(n-1)", async () => {
+    const waits: number[] = [];
+    const c = createHttpClient({
+      fetch: async () => res(500),
+      sleep: async (ms) => void waits.push(ms),
+      delayMs: 0,
+      backoffBaseMs: 100,
+      maxRetries: 3,
+    });
+    await c.get("https://x/").catch(() => {});
+    expect(waits.filter((w) => w > 0)).toEqual([100, 200, 400]);
+  });
+  it("429 のあと成功すれば返す", async () => {
+    const seq = [res(429), res(200)];
+    const c = createHttpClient({ fetch: async () => seq.shift()!, sleep: async () => {}, delayMs: 0 });
+    expect((await c.get("https://x/")).status).toBe(200);
+  });
+  it("fetch 未指定ならグローバル fetch を User-Agent 付きで使い、既定の sleep（setTimeout）で待つ", async () => {
+    vi.useFakeTimers();
+    const g = vi.fn(async (_u: string, _i?: RequestInit) => res(200));
+    vi.stubGlobal("fetch", g);
+    const c = createHttpClient({ delayMs: 50 });
+    const p = c.get("https://x/");
+    await vi.advanceTimersByTimeAsync(50);
+    expect((await p).status).toBe(200);
+    expect(g).toHaveBeenCalledTimes(1);
+    expect(((g.mock.calls[0]![1] as RequestInit).headers as Record<string, string>)["User-Agent"]).toMatch(/recruit-check-batch/);
+  });
+  it("userAgent を差し替えられ、呼び出し側ヘッダが優先される", async () => {
+    const fetchFn = vi.fn(async (_u: string, _i?: RequestInit) => res(200));
+    const c = createHttpClient({ fetch: fetchFn, sleep: async () => {}, delayMs: 0, userAgent: "UA1" });
+    await c.get("https://x/", { "User-Agent": "UA2" });
+    expect((fetchFn.mock.calls[0]![1]!.headers as Record<string, string>)["User-Agent"]).toBe("UA2");
+  });
+});

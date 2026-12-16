@@ -95,3 +95,149 @@ describe("fetchCsvText", () => {
     await expect(fetchCsvText(http, "KEY", "S1")).rejects.toThrow();
   });
 });
+
+import { HttpError } from "../http";
+
+describe("listAnnualReports（異常系・境界値・追加）", () => {
+  it("HTTP 401（例外）もキー不正として EdinetAuthError に変換する", async () => {
+    const http: HttpClient = {
+      async get(url) {
+        throw new HttpError(401, url);
+      },
+    };
+    await expect(listAnnualReports(http, "BAD", "2026-06-20")).rejects.toBeInstanceOf(EdinetAuthError);
+  });
+  it("401 以外の HttpError はそのまま伝える", async () => {
+    const http: HttpClient = {
+      async get(url) {
+        throw new HttpError(500, url);
+      },
+    };
+    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toMatchObject({ status: 500 });
+  });
+  it("HTTP 200 の {StatusCode:429} は汎用エラー（コードとメッセージを含む）", async () => {
+    const http = fakeHttp(() => json({ StatusCode: 429, message: "Rate limit" }));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/429.*Rate limit/);
+  });
+  it("StatusCode はあるが message がなくても落ちずに例外", async () => {
+    const http = fakeHttp(() => json({ StatusCode: 500 }));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/500/);
+  });
+  it("metadata がない本文は status undefined でエラー", async () => {
+    const http = fakeHttp(() => json({}));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/undefined/);
+  });
+  it("metadata.status のエラーメッセージを含める", async () => {
+    const http = fakeHttp(() => json({ metadata: { status: "400", message: "Bad Request" } }));
+    await expect(listAnnualReports(http, "KEY", "2026-06-20")).rejects.toThrow(/400 Bad Request/);
+  });
+  it("results がなくても（status 200）空配列", async () => {
+    const http = fakeHttp(() => json({ metadata: { status: "200" } }));
+    expect(await listAnnualReports(http, "KEY", "2026-06-20")).toEqual([]);
+  });
+  it("必須項目（docID / edinetCode / submitDateTime）が欠けた行は除外し、periodEnd 欠落は null", async () => {
+    const base = { docTypeCode: "120", csvFlag: "1", withdrawalStatus: "0" };
+    const http = fakeHttp(() =>
+      json({
+        metadata: { status: "200" },
+        results: [
+          { ...base, edinetCode: "E1", submitDateTime: "2026-06-20 09:00" },
+          { ...base, docID: "S2", submitDateTime: "2026-06-20 09:00" },
+          { ...base, docID: "S3", edinetCode: "E3" },
+          { ...base, docID: "S4", edinetCode: null, submitDateTime: "x" },
+          { ...base, docID: "S5", edinetCode: "E5", submitDateTime: "2026-06-20 09:00" },
+        ],
+      }),
+    );
+    expect(await listAnnualReports(http, "KEY", "2026-06-20")).toEqual([
+      { docId: "S5", edinetCode: "E5", periodEnd: null, submittedAt: "2026-06-20 09:00" },
+    ]);
+  });
+  it("API キーは URL エンコードされる", async () => {
+    const http = fakeHttp(() => json({ metadata: { status: "200" }, results: [] }));
+    await listAnnualReports(http, "a b&c", "2026-06-20");
+    expect(http.urls[0]).toContain("Subscription-Key=a%20b%26c");
+  });
+});
+
+describe("weekdaysBack（境界値・追加）", () => {
+  it("days=0 なら空", () => {
+    expect(weekdaysBack(new Date("2026-12-16T00:00:00Z"), 0)).toEqual([]);
+  });
+  it("基準日が土曜なら土日を飛ばして金曜から", () => {
+    expect(weekdaysBack(new Date("2026-12-12T10:00:00Z"), 2)).toEqual(["2026-12-11"]);
+  });
+  it("月をまたぐ", () => {
+    expect(weekdaysBack(new Date("2026-12-01T00:00:00Z"), 2)).toEqual(["2026-12-01", "2026-11-30"]);
+  });
+});
+
+describe("pickLatestPerCompany（追加）", () => {
+  it("空配列なら空 Map", () => {
+    expect(pickLatestPerCompany([]).size).toBe(0);
+  });
+  it("提出日時が同じなら先のものを残す", () => {
+    const m = pickLatestPerCompany([
+      { docId: "A", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00" },
+      { docId: "B", edinetCode: "E1", periodEnd: null, submittedAt: "2026-06-20 09:00" },
+    ]);
+    expect(m.get("E1")!.docId).toBe("A");
+  });
+});
+
+describe("fetchCsvText（異常系・追加）", () => {
+  it("JSON 応答の StatusCode 401 は EdinetAuthError", async () => {
+    const http = fakeHttp(() => json({ StatusCode: 401, message: "denied" }));
+    await expect(fetchCsvText(http, "BAD", "S1")).rejects.toBeInstanceOf(EdinetAuthError);
+  });
+  it("JSON 応答の StatusCode 429（metadata なし）はコードとメッセージを含む例外", async () => {
+    const http = fakeHttp(() => json({ StatusCode: 429, message: "slow down" }));
+    await expect(fetchCsvText(http, "KEY", "S1")).rejects.toThrow(/S1.*429.*slow down/);
+  });
+  it("JSON 応答で何も情報がなくても例外（docId を含む）", async () => {
+    const http = fakeHttp(() => json({}));
+    await expect(fetchCsvText(http, "KEY", "S1")).rejects.toThrow(/S1/);
+  });
+  it("Content-Type ヘッダがなくても ZIP として読む", async () => {
+    const csv = Buffer.from("a", "utf16le");
+    const zip = zipSync({ "x/jpcrp030000-asr-1.csv": new Uint8Array(csv) });
+    const http = fakeHttp(() => new Response(zip));
+    expect(await fetchCsvText(http, "KEY", "S1")).toBe("a");
+  });
+  it("jpcrp030000-asr がなければ jpaud 以外で最大の CSV を使う", async () => {
+    const zip = zipSync({
+      "a/small.csv": new Uint8Array(Buffer.from("s", "utf16le")),
+      "a/big.csv": new Uint8Array(Buffer.from("bigger", "utf16le")),
+      "a/jpaud-x.csv": new Uint8Array(Buffer.from("the biggest audit file here", "utf16le")),
+    });
+    const http = fakeHttp(() => new Response(zip));
+    expect(await fetchCsvText(http, "KEY", "S1")).toBe("bigger");
+  });
+  it("ZIP に jpaud の CSV しかなければ例外", async () => {
+    const zip = zipSync({ "a/jpaud-x.csv": new Uint8Array([1, 0]) });
+    const http = fakeHttp(() => new Response(zip));
+    await expect(fetchCsvText(http, "KEY", "S1")).rejects.toThrow(/CSV がありません/);
+  });
+  it("拡張子は大文字小文字を問わない（.CSV）", async () => {
+    const zip = zipSync({ "a/jpcrp030000-asr-1.CSV": new Uint8Array(Buffer.from("z", "utf16le")) });
+    const http = fakeHttp(() => new Response(zip));
+    expect(await fetchCsvText(http, "KEY", "S1")).toBe("z");
+  });
+  it("HTTP 401 例外は EdinetAuthError に変換する", async () => {
+    const http: HttpClient = {
+      async get(url) {
+        throw new HttpError(401, url);
+      },
+    };
+    await expect(fetchCsvText(http, "BAD", "S1")).rejects.toBeInstanceOf(EdinetAuthError);
+  });
+});
+
+describe("EdinetAuthError", () => {
+  it("name と既定メッセージを持つ", () => {
+    const e = new EdinetAuthError();
+    expect(e.name).toBe("EdinetAuthError");
+    expect(e.message).toMatch(/EDINET_API_KEY/);
+    expect(new EdinetAuthError("x").message).toBe("x");
+  });
+});
