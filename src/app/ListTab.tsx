@@ -93,7 +93,7 @@ export function ListTab({ companies, ctx, filters, onFiltersChange }: Props) {
         </label>
         <label className="check">
           <input type="checkbox" checked={okOnly} onChange={(e) => onFiltersChange({ ...filters, okOnly: e.target.checked })} />
-          <span>応募OKだけ表示</span>
+          <span>条件クリアの会社だけ表示</span>
         </label>
       </div>
       <p className="sub">都道府県は本社の所在地です</p>

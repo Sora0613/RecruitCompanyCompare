@@ -1,12 +1,11 @@
-import { Building2, CalendarDays, Scale, Users, Wallet } from "lucide-react";
+import { Building2, Scale, Users, Wallet } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import type { CriterionKey } from "../../core";
 
 const ICONS: Record<CriterionKey, LucideIcon> = {
   salary: Wallet,
-  holiday: CalendarDays,
   stability: Building2,
-  tenure: Users,
+  workstyle: Users,
   violation: Scale,
 };
 

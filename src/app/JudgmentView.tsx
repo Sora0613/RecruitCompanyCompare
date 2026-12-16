@@ -5,7 +5,7 @@ import type { Company, JudgeContext, Violation } from "../core";
 import { CriterionIcon } from "./components/CriterionIcon";
 import { StatusMark } from "./components/StatusMark";
 import { VERDICT_ICONS } from "./components/VerdictBadge";
-import { SOURCE_URLS, VIOLATION_NOTE } from "./constants";
+import { DISCLAIMER_NOTE, HOLDING_COMPANY_NOTE, HOLDING_COMPANY_RATIO, SOURCE_URLS, UNCOVERED_ITEMS_NOTE, VIOLATION_NOTE } from "./constants";
 import { formatDate, formatIndustryRank, formatMonth } from "./format";
 
 interface Props {
@@ -37,6 +37,21 @@ function SourceLink({ href, label }: { href: string; label: string }) {
   );
 }
 
+function employeesText(c: Company): string | null {
+  if (c.consolidatedEmployees !== null) return `従業員 ${c.consolidatedEmployees.toLocaleString("ja-JP")}人（グループ全体）`;
+  if (c.employees !== null) return `従業員 ${c.employees.toLocaleString("ja-JP")}人`;
+  return null;
+}
+
+function isHoldingLike(c: Company): boolean {
+  return (
+    c.employees !== null &&
+    c.employees > 0 &&
+    c.consolidatedEmployees !== null &&
+    c.consolidatedEmployees >= c.employees * HOLDING_COMPANY_RATIO
+  );
+}
+
 export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
   const j = useMemo(() => judgeCompany(c, ctx), [c, ctx]);
   const violations = useMemo(() => sortedViolations(c.violations), [c.violations]);
@@ -50,6 +65,7 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
       </button>
       <h2 className="company-name">{c.name}</h2>
       {meta && <p className="meta">（{meta}）</p>}
+      {employeesText(c) && <p className="meta">{employeesText(c)}</p>}
 
       <div className={`verdict ${j.verdict}`} data-testid="verdict">
         <VerdictIcon size={40} aria-hidden="true" />
@@ -78,9 +94,12 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
         ))}
       </ul>
 
+      <p className="sub note-small">{UNCOVERED_ITEMS_NOTE}</p>
+      {isHoldingLike(c) && <p className="sub note-small">{HOLDING_COMPANY_NOTE}</p>}
+
       {j.redFlags.length > 0 && (
         <section className="box warn">
-          <h3>気をつけたい点</h3>
+          <h3>確認しておきたい点（公開データより）</h3>
           <ul>
             {j.redFlags.map((f) => (
               <li key={f}>{RED_FLAG_LABELS[f]}</li>
@@ -107,6 +126,8 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
           <p className="sub note-small">{VIOLATION_NOTE}</p>
         </section>
       )}
+
+      <p className="sub note-small">{DISCLAIMER_NOTE}</p>
 
       <section className="box sources">
         <h3>出典と時点</h3>

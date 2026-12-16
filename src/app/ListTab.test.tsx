@@ -21,8 +21,7 @@ const good = (i: number, o: Partial<Company> = {}) =>
     averageAnnualSalaryYen: 5000000 + i * 10000,
     netIncomeHistory: [100, 100, 100],
     goingConcernNote: false,
-    overtimeHoursPerMonth: 10,
-    paidLeaveRate: 70,
+    maleParentalLeaveRate: 50,
     ...o,
   });
 
@@ -37,7 +36,7 @@ function setup(companies: Company[]) {
 }
 const rows = () => screen.queryAllByTestId("company-row").map((e) => e.textContent ?? "");
 const uncheckOk = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("checkbox", { name: /応募OKだけ表示/ }));
+  user.click(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ }));
 
 describe("ListTab", () => {
   it("会社が0社なら0社と案内文を出し、選択肢は「すべて」だけ", () => {
@@ -47,23 +46,23 @@ describe("ListTab", () => {
     expect(screen.getByLabelText("業種")).toHaveLength(1);
     expect(screen.getByLabelText("都道府県")).toHaveLength(1);
   });
-  it("応募OKが0件のときは、条件つきになる理由と外し方を案内する", async () => {
+  it("条件クリアが0件のときは、一部クリアになる理由と外し方を案内する", async () => {
     const bad = makeCompany({ edinetCode: "B1", name: "データなし商事", industry: "電気機器" });
     const { user } = setup([bad]);
     expect(rows()).toEqual([]);
     expect(screen.getByText(/条件に合う会社がありません/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        "データが足りず判定できない項目がある会社は「条件つきでOK」になります。チェックを外すと表示されます",
+        "データが足りず判定できない項目がある会社は「一部クリア」になります。チェックを外すと表示されます",
       ),
     ).toBeInTheDocument();
     await uncheckOk(user);
     expect(rows()).toHaveLength(1);
-    expect(screen.queryByText(/条件つきでOK」になります/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/一部クリア」になります/)).not.toBeInTheDocument();
   });
-  it("会社が0社のときは応募OK案内を出さない", () => {
+  it("会社が0社のときは0件の案内を出さない", () => {
     setup([]);
-    expect(screen.queryByText(/条件つきでOK」になります/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/一部クリア」になります/)).not.toBeInTheDocument();
   });
   it("業種と都道府県の組み合わせ（AND）で絞り込める", async () => {
     const cs = [

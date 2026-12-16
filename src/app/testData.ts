@@ -11,8 +11,7 @@ const base = (i: number, o: Partial<Company>): Company =>
     averageTenureYears: 10,
     netIncomeHistory: [100, 100, 100],
     goingConcernNote: false,
-    overtimeHoursPerMonth: 10,
-    paidLeaveRate: 70,
+    maleParentalLeaveRate: 50,
     sources: { edinet: { docId: "D", periodEnd: "2026-03-31" }, gbiz: { fetchedAt: "2026-12-01" } },
     ...o,
   });

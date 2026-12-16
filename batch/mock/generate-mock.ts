@@ -29,8 +29,9 @@ const randFloat = (min: number, max: number): number => Math.round((min + rng() 
 /**
  * 役割（判定結果のバリエーションを作るためのラベル）
  * normal: ランダムな通常の会社
- * ok: 全項目良好（応募OK になる想定）
- * nullPaidLeave / nullSalaryKana / nullOvertimePaid: 一部の値が null
+ * ok: 全項目良好（条件クリアになる想定）
+ * nullMaleLeave / nullSalaryKana / nullWorkstyle: 一部の値が null
+ * holding: 持株会社（単体80人・連結5,000人）
  * loss2 / loss3: 直近3期のうち2期 / 3期が赤字
  * gc: GC注記あり
  * small: 従業員100人未満
@@ -40,9 +41,10 @@ const randFloat = (min: number, max: number): number => Math.round((min + rng() 
 type Role =
   | "normal"
   | "ok"
-  | "nullPaidLeave"
+  | "nullMaleLeave"
   | "nullSalaryKana"
-  | "nullOvertimePaid"
+  | "nullWorkstyle"
+  | "holding"
   | "loss2"
   | "loss3"
   | "gc"
@@ -63,7 +65,7 @@ const ROWS: Row[] = [
   ["デジタル", "デジタル", "情報・通信業", "神奈川県", "normal"],
   ["ソフト", "ソフト", "情報・通信業", "北海道", "small"],
   ["クラウド", "クラウド", "情報・通信業", "東京都", "normal"],
-  ["コミュニケーションズ", "コミュニケーションズ", "情報・通信業", "宮城県", "nullPaidLeave"],
+  ["コミュニケーションズ", "コミュニケーションズ", "情報・通信業", "宮城県", "nullMaleLeave"],
   // 卸売業
   ["商事", "ショウジ", "卸売業", "大阪府", "ok"],
   ["物産", "ブッサン", "卸売業", "東京都", "normal"],
@@ -88,7 +90,7 @@ const ROWS: Row[] = [
   ["精機", "セイキ", "電気機器", "愛知県", "normal"],
   ["製作所", "セイサクショ", "電気機器", "東京都", "normal"],
   ["エレクトロニクス", "エレクトロニクス", "電気機器", "福岡県", "normal"],
-  ["テック", "テック", "電気機器", "北海道", "nullOvertimePaid"],
+  ["テック", "テック", "電気機器", "北海道", "nullWorkstyle"],
   ["オプティクス", "オプティクス", "電気機器", "宮城県", "normal"],
   ["ダイナミクス", "ダイナミクス", "電気機器", "広島県", "small"],
   // サービス業
@@ -103,7 +105,7 @@ const ROWS: Row[] = [
   // 銀行業
   ["銀行", "ギンコウ", "銀行業", "東京都", "ok"],
   ["フィナンシャル", "フィナンシャル", "銀行業", "大阪府", "normal"],
-  ["ホールディングス", "ホールディングス", "銀行業", "愛知県", "normal"],
+  ["ホールディングス", "ホールディングス", "銀行業", "愛知県", "holding"],
   ["信用", "シンヨウ", "銀行業", "福岡県", "normal"],
   ["リース", "リース", "銀行業", "北海道", "normal"],
   ["クレジット", "クレジット", "銀行業", "神奈川県", "loss2"],
@@ -147,15 +149,15 @@ function applyRole(c: Company, role: Role): void {
       return;
     case "ok":
       c.employees = randInt(1000, 20_000);
+      c.consolidatedEmployees = null;
       c.averageAge = randFloat(30, 40);
       c.averageTenureYears = randFloat(14, 20);
       c.averageAnnualSalaryYen = randInt(1000, 1100) * 10_000;
-      c.overtimeHoursPerMonth = randFloat(5, 9);
-      c.paidLeaveRate = randFloat(80, 90);
+      c.maleParentalLeaveRate = randFloat(60, 100);
       c.netIncomeHistory = positiveHistory();
       return;
-    case "nullPaidLeave":
-      c.paidLeaveRate = null;
+    case "nullMaleLeave":
+      c.maleParentalLeaveRate = null;
       return;
     case "nullSalaryKana": {
       c.averageAnnualSalaryYen = null;
@@ -165,9 +167,18 @@ function applyRole(c: Company, role: Role): void {
       c.netIncomeHistory = h;
       return;
     }
-    case "nullOvertimePaid":
-      c.overtimeHoursPerMonth = null;
-      c.paidLeaveRate = null;
+    case "nullWorkstyle":
+      c.averageTenureYears = null;
+      c.maleParentalLeaveRate = null;
+      return;
+    case "holding":
+      c.employees = 80;
+      c.consolidatedEmployees = 5000;
+      c.averageAge = randFloat(38, 45);
+      c.averageTenureYears = randFloat(10, 15);
+      c.averageAnnualSalaryYen = randInt(900, 1100) * 10_000;
+      c.maleParentalLeaveRate = randFloat(50, 90);
+      c.netIncomeHistory = positiveHistory();
       return;
     case "loss2":
       c.netIncomeHistory = [positive(), positive(), negative(), positive(), negative()];
@@ -180,6 +191,7 @@ function applyRole(c: Company, role: Role): void {
       return;
     case "small":
       c.employees = randInt(50, 99);
+      c.consolidatedEmployees = null;
       return;
     case "youngShort":
       c.averageAge = randFloat(26, 29.5);
@@ -223,6 +235,7 @@ function applyRole(c: Company, role: Role): void {
 
 function buildCompany(index: number, [word, kana, industry, prefecture, role]: Row): Company {
   const seq = index + 1;
+  const employees = randInt(150, 20_000);
   const company: Company = {
     edinetCode: `X${String(seq).padStart(5, "0")}`,
     secCode: String(seq).padStart(4, "0"),
@@ -231,14 +244,14 @@ function buildCompany(index: number, [word, kana, industry, prefecture, role]: R
     nameKana: `サンプル${kana}`,
     industry,
     prefecture,
-    employees: randInt(150, 20_000),
+    employees,
+    consolidatedEmployees: rng() < 0.3 ? null : employees * randInt(1, 5),
     averageAge: randFloat(31, 46),
     averageTenureYears: randFloat(4, 20),
     averageAnnualSalaryYen: randInt(400, 1100) * 10_000,
     netIncomeHistory: randomHistory(),
     goingConcernNote: false,
-    overtimeHoursPerMonth: randFloat(5, 45),
-    paidLeaveRate: randFloat(30, 90),
+    maleParentalLeaveRate: rng() < 0.2 ? null : randFloat(10, 100),
     violations: [],
     sources: {
       edinet: { docId: `SMOCK${String(seq).padStart(4, "0")}`, periodEnd: "2026-03-31" },

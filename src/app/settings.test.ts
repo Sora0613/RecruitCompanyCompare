@@ -12,9 +12,9 @@ describe("loadSettings", () => {
   it("古い stability キーや不正値は無視し、有効な値だけ読む", () => {
     localStorage.setItem(
       SETTINGS_KEY,
-      JSON.stringify({ strictness: { salary: "strict", holiday: "bogus", stability: "loose", tenure: 3 } }),
+      JSON.stringify({ strictness: { salary: "strict", holiday: "bogus", stability: "loose", tenure: "strict", workstyle: "loose" } }),
     );
-    expect(loadSettings()).toEqual({ strictness: { salary: "strict", holiday: "normal", tenure: "normal" } });
+    expect(loadSettings()).toEqual({ strictness: { salary: "strict", workstyle: "loose" } });
   });
   it("JSON が壊れていたり null・文字列でも既定値", () => {
     for (const raw of ["{broken", "null", '"x"', "[]"]) {

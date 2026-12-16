@@ -17,7 +17,7 @@ export function companyHash(code: string): string {
   return `#/company/${encodeURIComponent(code)}`;
 }
 
-/** 既定値（絞り込みなし・応募OKのみ）は省略する */
+/** 既定値（絞り込みなし・条件クリアのみ）は省略する */
 export function listHash(f: ListFilters): string {
   const q = new URLSearchParams();
   if (f.industry) q.set("industry", f.industry);

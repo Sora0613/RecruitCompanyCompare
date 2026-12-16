@@ -14,7 +14,7 @@ describe("parseHash", () => {
     expect(parseHash("#/company/E12345")).toEqual({ name: "company", code: "E12345" });
     expect(parseHash("#/company/")).toEqual({ name: "company", code: "" });
   });
-  it("一覧の絞り込み（既定は応募OKのみ）", () => {
+  it("一覧の絞り込み（既定は条件クリアのみ）", () => {
     expect(parseHash("#/list")).toEqual({
       name: "list",
       filters: { industry: "", prefecture: "", okOnly: true },

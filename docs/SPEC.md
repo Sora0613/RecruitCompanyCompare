@@ -29,15 +29,17 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 | 項目 | 取得元 |
 |---|---|
 | 会社一覧・証券コード・法人番号・業種・読み・所在地 | EDINET コードリスト（上場区分が「上場」・内国法人のみ）。証券コードは5桁かつ末尾0のときだけ先頭4桁にする |
-| 従業員数・平均年齢・平均勤続年数・平均年間給与・純利益推移・GC注記 | EDINET API v2 の有価証券報告書（docTypeCode=120）CSV、会社ごとに直近のもの |
-| 月平均所定外労働時間 | gBizINFO API 職場情報（法人番号で照合。数値・数値文字列を受ける） |
-| 有給取得率 | **現状ソースなし。常に null**（gBizINFO の職場情報に該当項目がない） |
-| 都道府県 | コードリストの所在地に含まれていればそれ、なければ gBizINFO の本社所在地で補完 |
+| 従業員数（提出会社単体）・連結従業員数・平均年齢・平均勤続年数・平均年間給与・純利益推移・GC注記・男性育休取得率 | EDINET API v2 の有価証券報告書（docTypeCode=120）CSV、会社ごとに直近のもの |
+| 都道府県 | コードリストの所在地に含まれていればそれ、なければ gBizINFO の基本情報（`/v2/hojin/{法人番号}`）の `location`（本社所在地）で補完。**gBizINFO の用途はこれのみ** |
 | 法令違反の公表事案 | 厚労省「労働基準関係法令違反に係る公表事案」最新PDF |
 
 ### 抽出ルール（有価証券報告書）
 - 平均年齢・平均勤続年数：`AverageAge…Years…` に `AverageAge…Months…`（勤続は `AverageLengthOfService…`）があれば `Years + Months/12`（丸めない）。Months がなければ Years のみ。
 - GC注記：財務諸表の「継続企業の前提に関する注記」（`Notes…GoingConcern…FinancialStatementsTextBlock`、連結・個別）が**存在して中身が空でない**ときだけ true。事業等のリスク欄のテキストは誤検出が多いため使わない。要素が無ければ false、有報が取れていなければ null。
+
+- 連結従業員数：`NumberOfEmployees` の `CurrentYearInstant`（連結）。単体（`CurrentYearInstant_NonConsolidatedMember`）も存在するときだけ連結とみなし、連結を作成しない会社は null。持株会社は提出会社単体の従業員数が少ないため、規模の判定は連結を優先する。
+- 男性育休取得率（提出会社の指標、0〜100の%）：要素 `<労働者区分><算出方法>RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany`、コンテキスト `CurrentYearInstant_NonConsolidatedMember`（なければ `CurrentYearInstant`）、単位は比率（`pure`、0.888 = 88.8%）で、100倍して%にする（100%超も切らない）。複数の版があるため優先順位を固定：労働者区分は全労働者 → 正規雇用（非正規雇用は使わない）を先に見て、その中で算出方法は女性活躍推進法 → 育介法施行規則71条の6第1号 → 同第2号の順に最初に値があるもの。連結子会社の指標は使わない。開示がなければ null。出典：タクソノミ要素一覧 1e_ElementList.xlsx、サンプルインスタンス jpcrp030000-asr。
+- 残業時間・年間休日・有給取得率は扱わない：公的な一括データに信頼できる出所がない（gBizINFO の職場情報は2026-12時点で残業時間が全社で空、有給取得率の項目自体がない）。代わりに平均勤続年数（休みやすさと相関しやすい）と男性育休取得率で働き方を見る。
 
 ### 公表事案の照合ルール
 - 事案名の社名と会社名を `batch/normalize.ts` で正規化（NFKC・法人格除去・空白除去・小文字化）して比較する。
@@ -52,37 +54,40 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 ### 基準値（パーセンタイル）
 - 基準値は `Dataset.companies` 全体（上場企業全体）の分布から計算する。null の会社は除外して計算する。
 - 厳しさと分位点の対応：
-  - 高いほど良い項目（平均年収・平均勤続年数・有給取得率）：`loose`=40パーセンタイル以上、`normal`=50（中央値）以上、`strict`=60以上
-  - 低いほど良い項目（残業時間）：`loose`=60パーセンタイル以下、`normal`=50以下、`strict`=40以下
+  - すべて高いほど良い項目（平均年収・平均勤続年数・男性育休取得率）：`loose`=40パーセンタイル以上、`normal`=50（中央値）以上、`strict`=60以上
+  - 厳しさ設定は `salary` と `workstyle` の2つ。`workstyle` の厳しさは勤続年数と育休取得率の両方の基準に共通で使う。
 - パーセンタイルは線形補間（Excel の PERCENTILE.INC 相当）。
 
-### 判定項目（5つ）
-| key | pass 条件 | nodata |
-|---|---|---|
-| `salary` | 平均年間給与 ≥ 基準 | 値が null |
-| `holiday` | 残業時間 ≤ 基準 **かつ** 有給取得率 ≥ 基準（片方しか値がなければその片方だけで判定） | 両方 null |
-| `stability` | 直近3期の純利益のうち赤字（<0）が2期未満（厳しさ設定なし・固定判定） | 直近3期のうち値があるのが2期未満 |
-| `tenure` | 平均勤続年数 ≥ 基準 | 値が null |
-| `violation` | 公表事案が0件 | （常に判定可能。nodata にしない） |
+### 判定項目（4つ）
+| key | ラベル | pass 条件 | nodata |
+|---|---|---|---|
+| `salary` | 給与 | 平均年間給与 ≥ 基準 | 値が null |
+| `stability` | 安定 | 直近3期の純利益のうち赤字（<0）が2期未満（厳しさ設定なし・固定判定） | 直近3期のうち値があるのが2期未満 |
+| `workstyle` | 働きやすさ | 平均勤続年数 ≥ 基準 **かつ** 男性育休取得率 ≥ 基準 | 平均勤続年数が null（育休だけでは判定しない） |
+| `violation` | 法令違反 | 公表事案が0件 | （常に判定可能。nodata にしない） |
 
-### 「変な会社」フラグ（RedFlag）— 固定値（定数として1か所にまとめる）
+- `workstyle` の育休：会社の男性育休取得率が null なら**勤続年数だけで判定**する（データが無いことで落とさない）。全社が null で基準が出せない場合も同様に勤続年数のみ。
+- `workstyle` の表示：valueText は「平均勤続年数 14.2年・男性育休取得率 65%」（育休 null なら勤続のみ）、thresholdText も同形式（「基準 平均勤続年数 5.5年以上・男性育休取得率 55%以上」）。
+- 残業時間・年間休日・有給取得率は公的な一括データに無いため扱わない（gBizINFO の残業時間は全社で空だった）。
+
+### 確認しておきたい点（RedFlag）— 公開データに一定の条件を機械的に当てはめたもの。企業の評価ではない（定数として1か所にまとめる）
 - `consecutiveLosses`：直近3期のうち2期以上が赤字
 - `goingConcern`：GC注記あり
-- `tooSmall`：従業員数 < 100
+- `tooSmall`：`consolidatedEmployees ?? employees`（連結従業員数を優先、無ければ単体）< 100。どちらも null なら対象外
 - `highTurnoverSign`：平均年齢 < 30 **かつ** 平均勤続年数 < 3
 
 ### 総合判定（Verdict）
-- `caution`（要注意）：公表事案が1件以上、または RedFlag が1つ以上
-- `ok`（応募OK）：上記に当たらず、5項目すべて pass
-- `conditional`（条件つきでOK）：それ以外（fail または nodata がある）
+- `caution`（要確認）：公表事案が1件以上、または RedFlag が1つ以上
+- `ok`（条件クリア）：上記に当たらず、4項目すべて pass
+- `conditional`（一部クリア）：それ以外（fail または nodata がある）
 
 ### 業種内順位
 - 同じ `industry` の会社の中で上位何%か（`industryTopPercent`）。`(better + 1) / n × 100`（better = 同業種で自社より良い値の会社数、n = 同業種で値のある会社数。同値は「より良い」に数えない）。同業種で値のある会社が5社未満なら null。
-- 低いほど良い項目（残業）は「より良い」の向きを反転する。`holiday` の順位は残業・有給のうち値のあるものの平均（結果表示とスコアで共通）。
+- `workstyle` の順位は平均勤続年数の業種内順位（育休は含めない。結果表示とスコアで共通）。
 - 実装は業種×指標の値をソート済みで持ち、二分探索で better を求める。
 
 ### 一覧の並び順スコア
-- `score = passedCount * 1000 + avg(100 - 業種内上位%)`。平均の対象は salary・holiday・tenure のうち順位が出せる（null でない）項目で、丸め前の値を使う。順位が1つも出せなければ平均は 0。
+- `score = passedCount * 1000 + avg(100 - 業種内上位%)`。平均の対象は salary・workstyle（勤続）のうち順位が出せる（null でない）項目で、丸め前の値を使う。順位が1つも出せなければ平均は 0。
 - `caution` は `score - 100000`。
 
 ### 検索
@@ -92,12 +97,12 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 
 ## 画面（src/app）
 
-- **絵文字は使わない**。アイコンは lucide-react。総合判定は色＋アイコン＋文字の3点で示す（応募OK=CircleCheck／条件つき=TriangleAlert／要注意=OctagonAlert）。項目は 給与=Wallet・休み=CalendarDays・安定=Building2・定着=Users・法令違反=Scale、結果は クリア=Check・未達=X・データなし=Minus。装飾アイコンは aria-hidden。
+- **絵文字は使わない**。アイコンは lucide-react。総合判定は色＋アイコン＋文字の3点で示す（条件クリア=CircleCheck／一部クリア=TriangleAlert／要確認=OctagonAlert。文言は `VERDICT_LABELS` をそのまま使う）。項目（4つ）は 給与=Wallet・安定=Building2・働きやすさ=Users・法令違反=Scale、結果は クリア=Check・未達=X・データなし=Minus。装飾アイコンは aria-hidden。
 - **URLハッシュで画面を切り替える**（GitHub Pages 対応。ブラウザの「戻る」が効く）：`#/`（会社をさがす）／`#/list`（条件に合う会社）／`#/company/<edinetCode>`（判定画面）／`#/settings`。遷移は `location.hash` の変更で履歴に積む。「もどる」は `history.back()`、アプリ内の遷移履歴がない直リンクではトップへ。存在しない会社コードは「見つかりませんでした」＋トップへのリンク。
-- 一覧の絞り込み（業種・都道府県・応募OKのみ）は `#/list?industry=…&prefecture=…&ok=0`（既定値は省略）に載せ、変更は履歴を積まない（replace）。判定画面から戻っても保持される。検索語は App の状態で保持。
+- 一覧の絞り込み（業種・都道府県・条件クリアの会社のみ）は `#/list?industry=…&prefecture=…&ok=0`（既定値は省略）に載せ、変更は履歴を積まない（replace）。判定画面から戻っても保持される。検索語は App の状態で保持。
 - 会社をさがす：社名・読み・証券コードで検索（入力は `useDeferredValue`、索引は一度だけ作成）。
-- 条件に合う会社：全社の判定を一度だけ計算し、絞り込み後に score 順。最初の50件＋「もっと見る」（50件ずつ追加）。「応募OKだけ」で0件のときは「データが足りず判定できない項目がある会社は『条件つきでOK』になります。チェックを外すと表示されます」と案内。行をタップすると判定画面（検索結果と共通の `CompanyRow`）。
-- 判定画面：社名（業種・都道府県。空なら括弧なし）→ 総合判定（大きな文字とアイコン、左ボーダーと淡い背景）→ 5項目を表のような行（アイコン｜項目名｜実数値｜クリア/未達/データなし、基準と業種内上位%は補足行）→ 「変な会社」該当理由 → 公表事案（新しい順。事実のみ：「厚労省の公表事案に掲載あり（YYYY年M月公表・労働局）」、違反法条、概要、所在地があれば「所在地：…」）と注記「事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください」→ 出典と時点。
+- 条件に合う会社：全社の判定を一度だけ計算し、絞り込み後に score 順。最初の50件＋「もっと見る」（50件ずつ追加）。「条件クリアの会社だけ表示」で0件のときは「データが足りず判定できない項目がある会社は『一部クリア』になります。チェックを外すと表示されます」と案内。行をタップすると判定画面（検索結果と共通の `CompanyRow`）。
+- 判定画面：社名（業種・都道府県。空なら括弧なし）→ 総合判定（大きな文字とアイコン、左ボーダーと淡い背景）→ 4項目（給与・安定・働きやすさ・法令違反）を表のような行（アイコン｜項目名｜実数値｜クリア/未達/データなし、基準と業種内上位%は補足行）→ 補足（常時）「年間休日・残業時間・有給取得率は公的な一括データが無いため判定に含めていません。各社の採用ページでご確認ください」。持株会社の注記（`consolidatedEmployees` が `employees` の3倍以上のとき）「平均年収・平均年齢・勤続年数は本社（提出会社）の社員の数値です。グループ会社の実態とは異なる場合があります」→ 「確認しておきたい点（公開データより）」（`RED_FLAG_LABELS`） → 公表事案（新しい順。事実のみ：「厚労省の公表事案に掲載あり（YYYY年M月公表・労働局）」、違反法条、概要、所在地があれば「所在地：…」）と注記「事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください」→ 常時「判定は公開データの数値を一定の基準で機械的に当てはめた結果で、企業の良し悪しを評価するものではありません」→ 出典と時点。基本情報に従業員数（連結があれば「従業員 7,341人（グループ全体）」、無ければ単体「従業員 1,000人」、どちらも無ければ非表示）。
 - 設定：項目（`ADJUSTABLE_CRITERIA`）ごとに「ゆるめ／ふつう／きびしめ」をタップ。localStorage に保存。古いキーや不正値は無視して読む。
 - 日付表示：ISO日時（`generatedAt` など）は JST の日付、`YYYY-MM-DD` はそのまま年月日。
 - データ取得は `useDataset()`。`companies` が配列でなければ読み込み失敗として表示。出典URLは `src/app/constants.ts`。
@@ -119,20 +124,20 @@ GitHub Actions (週1) ── batch/ ──> public/data/companies.json ──> G
 - 有報CSVの抽出結果は `batch/.cache/edinet/<docID>.json` に保存して再利用（docID は不変）。CI では `actions/cache` で保存・復元する。抽出ロジックを変えたら `FACTS_CACHE_VERSION` を上げる。
 - ZIP は `.csv` のみ展開（上限200MB）。厚労省PDFのリンクは `https` かつ `mhlw.go.jp` ホストのみ許可、PDF は100MBまで。
 - `generatedAt` は JST（+09:00）の ISO 文字列。
-- 環境変数：`EDINET_API_KEY`（必須）、`GBIZINFO_API_TOKEN`（未設定なら gBizINFO をスキップ）、`BATCH_LIMIT`（動作確認用に会社数を絞る。1以上の整数以外は失敗。指定時は書き込まない）。
+- 環境変数：`EDINET_API_KEY`（必須）、`GBIZINFO_API_TOKEN`（未設定なら gBizINFO＝都道府県の補完をスキップ）、`BATCH_LIMIT`（動作確認用に会社数を絞る。1以上の整数以外は失敗。指定時は書き込まない）。
 
 ### 安全装置（`batch/guard.ts`）
 次のいずれかに当たると `companies.json` を書き換えずに失敗する（サンプルデータが前回の場合は前回なし扱い）。
 - 会社数が0、または前回の80%未満
 - 有報から値を取れた会社が全体の50%未満
-- 前回比で、(a) 有報の値がある会社数、(b) 月平均残業時間が非 null の会社数、(c) 公表事案の総数 のいずれかが70%未満に急減（前回データが無い初回は会社数とカバレッジのチェックのみ）
+- 前回比で、(a) 有報の値がある会社数、(b) 男性育休取得率が非 null の会社数、(c) 公表事案の総数 のいずれかが70%未満に急減（前回データが無い初回は会社数とカバレッジのチェックのみ）
 - 公表事案PDFから事案を1件も取り出せない
 
 ## src/core の公開API（`src/core/index.ts` から export）
 
 ```ts
-export const DEFAULT_SETTINGS: UserSettings; // すべて "normal"（salary / holiday / tenure。stability に厳しさ設定はない）
-export type AdjustableKey = keyof UserSettings["strictness"]; // "salary" | "holiday" | "tenure"
+export const DEFAULT_SETTINGS: UserSettings; // すべて "normal"（salary / workstyle。stability・violation に厳しさ設定はない）
+export type AdjustableKey = keyof UserSettings["strictness"]; // "salary" | "workstyle"
 export const ADJUSTABLE_CRITERIA: readonly AdjustableKey[]; // 厳しさを調整できる項目（設定画面用）
 export const CORPORATE_FORMS: readonly string[]; // 除去対象の法人格（NFKC 後の形）
 export function normalizeForSearch(s: string): string;
@@ -142,7 +147,11 @@ export function searchCompanies(companies: Company[], query: string, limit?: num
 export interface JudgeContext { /* 基準値・業種別分布を事前計算したもの */ }
 export function createJudgeContext(companies: Company[], settings: UserSettings): JudgeContext;
 export function judgeCompany(company: Company, ctx: JudgeContext): Judgment;
-export const CRITERION_LABELS: Record<CriterionKey, string>; // 給与・休み・安定・定着・法令違反
+export const CRITERION_LABELS: Record<CriterionKey, string>; // 給与・安定・働きやすさ・法令違反
 export const RED_FLAG_LABELS: Record<RedFlag, string>;      // 画面に出す説明文
-export const VERDICT_LABELS: Record<Verdict, string>;       // 応募OK / 条件つきでOK / 要注意（テキストのみ。アイコンは画面側）
+export const VERDICT_LABELS: Record<Verdict, string>;       // 条件クリア / 一部クリア / 要確認（テキストのみ。アイコンは画面側）
 ```
+
+## 表現の方針
+- 画面・ドキュメント・PR などすべての文言は、誰に見られても角が立たない中立表現にする。企業を評価・断定する語（例：「変な」「ブラック」「怪しい」「危険」「要注意」）は使わず、公開データ上の事実（何がどう記載されているか）と、利用者が選んだ基準を満たすかだけを書く。
+- 判定は「公開データの数値を一定の基準で機械的に当てはめた結果で、企業の良し悪しを評価するものではない」旨を画面に常時表示する。
