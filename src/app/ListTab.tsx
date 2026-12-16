@@ -1,18 +1,57 @@
 import { useMemo, useState } from "react";
 import { judgeCompany } from "../core";
-import type { Company, JudgeContext } from "../core";
-import { VerdictBadge } from "./JudgmentView";
+import type { Company, JudgeContext, Judgment } from "../core";
+import { CompanyRow } from "./components/CompanyRow";
+import { VerdictBadge } from "./components/VerdictBadge";
+import { OK_ONLY_EMPTY_HINT, PAGE_SIZE } from "./constants";
+import type { ListFilters } from "./route";
 
 interface Props {
   companies: Company[];
   ctx: JudgeContext;
-  onSelect: (c: Company) => void;
+  filters: ListFilters;
+  onFiltersChange: (f: ListFilters) => void;
 }
 
-export function ListTab({ companies, ctx, onSelect }: Props) {
-  const [industry, setIndustry] = useState("");
-  const [prefecture, setPrefecture] = useState("");
-  const [okOnly, setOkOnly] = useState(true);
+interface Row {
+  c: Company;
+  j: Judgment;
+}
+
+function Rows({ rows }: { rows: Row[] }) {
+  const [limit, setLimit] = useState(PAGE_SIZE);
+  const shown = rows.slice(0, limit);
+  const rest = rows.length - shown.length;
+  return (
+    <>
+      <ul className="list">
+        {shown.map(({ c, j }) => (
+          <CompanyRow
+            key={c.edinetCode}
+            company={c}
+            meta={`${c.industry}${c.prefecture ? `・${c.prefecture}` : ""}`}
+            trailing={
+              <span className="row-verdict">
+                <VerdictBadge verdict={j.verdict} />
+                <span className="count">
+                  {j.passedCount}/{j.totalCount}
+                </span>
+              </span>
+            }
+          />
+        ))}
+      </ul>
+      {rest > 0 && (
+        <button type="button" className="btn more" onClick={() => setLimit(limit + PAGE_SIZE)}>
+          もっと見る（残り{rest}社）
+        </button>
+      )}
+    </>
+  );
+}
+
+export function ListTab({ companies, ctx, filters, onFiltersChange }: Props) {
+  const { industry, prefecture, okOnly } = filters;
 
   const industries = useMemo(() => [...new Set(companies.map((c) => c.industry))].sort(), [companies]);
   const prefectures = useMemo(
@@ -20,20 +59,23 @@ export function ListTab({ companies, ctx, onSelect }: Props) {
     [companies],
   );
 
-  const rows = useMemo(() => {
-    return companies
-      .filter((c) => (!industry || c.industry === industry) && (!prefecture || c.prefecture === prefecture))
-      .map((c) => ({ c, j: judgeCompany(c, ctx) }))
-      .filter((r) => !okOnly || r.j.verdict === "ok")
-      .sort((a, b) => b.j.score - a.j.score);
-  }, [companies, ctx, industry, prefecture, okOnly]);
+  // 全社の判定は1回だけ計算し、後段で絞り込む
+  const judged = useMemo<Row[]>(
+    () => companies.map((c) => ({ c, j: judgeCompany(c, ctx) })).sort((a, b) => b.j.score - a.j.score),
+    [companies, ctx],
+  );
+  const matched = useMemo(
+    () => judged.filter(({ c }) => (!industry || c.industry === industry) && (!prefecture || c.prefecture === prefecture)),
+    [judged, industry, prefecture],
+  );
+  const rows = useMemo(() => (okOnly ? matched.filter((r) => r.j.verdict === "ok") : matched), [matched, okOnly]);
 
   return (
     <section>
       <div className="filters">
         <label>
           <span className="label">業種</span>
-          <select value={industry} onChange={(e) => setIndustry(e.target.value)}>
+          <select value={industry} onChange={(e) => onFiltersChange({ ...filters, industry: e.target.value })}>
             <option value="">すべて</option>
             {industries.map((i) => (
               <option key={i}>{i}</option>
@@ -42,7 +84,7 @@ export function ListTab({ companies, ctx, onSelect }: Props) {
         </label>
         <label>
           <span className="label">都道府県</span>
-          <select value={prefecture} onChange={(e) => setPrefecture(e.target.value)}>
+          <select value={prefecture} onChange={(e) => onFiltersChange({ ...filters, prefecture: e.target.value })}>
             <option value="">すべて</option>
             {prefectures.map((p) => (
               <option key={p}>{p}</option>
@@ -50,31 +92,15 @@ export function ListTab({ companies, ctx, onSelect }: Props) {
           </select>
         </label>
         <label className="check">
-          <input type="checkbox" checked={okOnly} onChange={(e) => setOkOnly(e.target.checked)} />
+          <input type="checkbox" checked={okOnly} onChange={(e) => onFiltersChange({ ...filters, okOnly: e.target.checked })} />
           <span>応募OKだけ表示</span>
         </label>
       </div>
+      <p className="sub">都道府県は本社の所在地です</p>
       <p className="note">{rows.length}社</p>
       {rows.length === 0 && <p className="note">条件に合う会社がありません。条件をゆるめてみてください。</p>}
-      <ul className="list">
-        {rows.map(({ c, j }) => (
-          <li key={c.edinetCode} data-testid="company-row">
-            <button type="button" className="row" onClick={() => onSelect(c)}>
-              <span className="row-name">{c.name}</span>
-              <span className="sub">
-                {c.industry}
-                {c.prefecture ? `・${c.prefecture}` : ""}
-              </span>
-              <span className="row-verdict">
-                <VerdictBadge verdict={j.verdict} />
-                <span className="count">
-                  {j.passedCount}/{j.totalCount}
-                </span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {rows.length === 0 && okOnly && matched.length > 0 && <p className="note">{OK_ONLY_EMPTY_HINT}</p>}
+      <Rows key={`${industry}|${prefecture}|${okOnly}`} rows={rows} />
     </section>
   );
 }

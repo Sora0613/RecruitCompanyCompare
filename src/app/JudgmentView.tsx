@@ -1,60 +1,79 @@
-import { CRITERION_LABELS, RED_FLAG_LABELS, VERDICT_LABELS } from "../core";
-import type { Company, CriterionKey, CriterionStatus, Judgment } from "../core";
+import { ChevronLeft, ExternalLink } from "lucide-react";
+import { useMemo } from "react";
+import { judgeCompany, CRITERION_LABELS, RED_FLAG_LABELS, VERDICT_LABELS } from "../core";
+import type { Company, JudgeContext, Violation } from "../core";
+import { CriterionIcon } from "./components/CriterionIcon";
+import { StatusMark } from "./components/StatusMark";
+import { VERDICT_ICONS } from "./components/VerdictBadge";
+import { SOURCE_URLS, VIOLATION_NOTE } from "./constants";
 import { formatDate, formatIndustryRank, formatMonth } from "./format";
-
-const ICONS: Record<CriterionKey, string> = {
-  salary: "💰",
-  holiday: "🏖",
-  stability: "🏢",
-  tenure: "👥",
-  violation: "⚠️",
-};
-const STATUS_MARK: Record<CriterionStatus, string> = { pass: "✅", fail: "❌", nodata: "―" };
-const STATUS_TEXT: Record<CriterionStatus, string> = { pass: "クリア", fail: "未達", nodata: "データなし" };
-
-export function VerdictBadge({ verdict }: { verdict: Judgment["verdict"] }) {
-  return <span className={`badge ${verdict}`}>{VERDICT_LABELS[verdict]}</span>;
-}
 
 interface Props {
   company: Company;
-  judgment: Judgment;
+  ctx: JudgeContext;
   mhlwAsOf: string | null;
   onBack: () => void;
 }
 
-export function JudgmentView({ company: c, judgment: j, mhlwAsOf, onBack }: Props) {
+/** 新しい公表日順。同じ内容の事案があっても key が重複しないよう通し番号を付ける */
+function sortedViolations(vs: Violation[]): { key: string; v: Violation }[] {
+  const seen = new Map<string, number>();
+  return [...vs]
+    .sort((a, b) => b.publishedDate.localeCompare(a.publishedDate))
+    .map((v) => {
+      const base = [v.publishedDate, v.bureau, v.law, v.location ?? "", v.summary].join("|");
+      const n = seen.get(base) ?? 0;
+      seen.set(base, n + 1);
+      return { key: `${base}#${n}`, v };
+    });
+}
+
+function SourceLink({ href, label }: { href: string; label: string }) {
+  return (
+    <a href={href} target="_blank" rel="noreferrer">
+      {label}
+      <ExternalLink size={14} aria-hidden="true" />
+    </a>
+  );
+}
+
+export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
+  const j = useMemo(() => judgeCompany(c, ctx), [c, ctx]);
+  const violations = useMemo(() => sortedViolations(c.violations), [c.violations]);
   const meta = [c.industry, c.prefecture].filter(Boolean).join("・");
+  const VerdictIcon = VERDICT_ICONS[j.verdict];
   return (
     <article className="judgment">
-      <button type="button" className="btn" onClick={onBack}>
+      <button type="button" className="back" onClick={onBack}>
+        <ChevronLeft size={20} aria-hidden="true" />
         もどる
       </button>
       <h2 className="company-name">{c.name}</h2>
-      <p className="meta">（{meta}）</p>
+      {meta && <p className="meta">（{meta}）</p>}
 
       <div className={`verdict ${j.verdict}`} data-testid="verdict">
-        {VERDICT_LABELS[j.verdict]}
+        <VerdictIcon size={40} aria-hidden="true" />
+        <div>
+          <div className="verdict-text">{VERDICT_LABELS[j.verdict]}</div>
+          <p className="cleared">
+            条件 {j.passedCount}/{j.totalCount} クリア
+          </p>
+        </div>
       </div>
-      <p className="cleared">
-        条件 {j.passedCount}/{j.totalCount} クリア
-      </p>
 
       <ul className="criteria">
         {j.criteria.map((r) => (
           <li key={r.key} className={`criterion ${r.status}`} data-testid={`criterion-${r.key}`}>
-            <div className="criterion-head">
-              <span aria-hidden="true">{ICONS[r.key]}</span>
-              <span className="criterion-name">{CRITERION_LABELS[r.key]}</span>
-              <span className="mark" aria-label={STATUS_TEXT[r.status]}>
-                {STATUS_MARK[r.status]}
-              </span>
-            </div>
-            <div>{r.valueText}</div>
-            <div className="sub">{r.thresholdText}</div>
-            {r.industryTopPercent !== null && (
-              <div className="sub">{formatIndustryRank(r.industryTopPercent)}</div>
-            )}
+            <span className="criterion-icon">
+              <CriterionIcon criterion={r.key} />
+            </span>
+            <span className="criterion-name">{CRITERION_LABELS[r.key]}</span>
+            <span className="criterion-value">{r.valueText}</span>
+            <StatusMark status={r.status} />
+            <span className="sub criterion-sub">
+              {r.thresholdText}
+              {r.industryTopPercent !== null && `（${formatIndustryRank(r.industryTopPercent)}）`}
+            </span>
           </li>
         ))}
       </ul>
@@ -70,20 +89,22 @@ export function JudgmentView({ company: c, judgment: j, mhlwAsOf, onBack }: Prop
         </section>
       )}
 
-      {c.violations.length > 0 && (
+      {violations.length > 0 && (
         <section className="box">
           <h3>厚労省の公表事案</h3>
           <ul className="plain">
-            {c.violations.map((v, i) => (
-              <li key={i}>
+            {violations.map(({ key, v }) => (
+              <li key={key} data-testid="violation-item">
                 <p>
                   厚労省の公表事案に掲載あり（{formatMonth(v.publishedDate)}公表・{v.bureau}）
                 </p>
                 <p className="sub">違反法条：{v.law}</p>
                 <p className="sub">概要：{v.summary}</p>
+                {v.location && <p className="sub">所在地：{v.location}</p>}
               </li>
             ))}
           </ul>
+          <p className="sub note-small">{VIOLATION_NOTE}</p>
         </section>
       )}
 
@@ -93,25 +114,19 @@ export function JudgmentView({ company: c, judgment: j, mhlwAsOf, onBack }: Prop
           {c.sources.edinet && (
             <li>
               有価証券報告書（{formatMonth(c.sources.edinet.periodEnd)}期）{" "}
-              <a href="https://disclosure2.edinet-fsa.go.jp/" target="_blank" rel="noreferrer">
-                EDINET（公式サイト）
-              </a>
+              <SourceLink href={SOURCE_URLS.edinet} label="EDINET（公式サイト）" />
             </li>
           )}
           {c.sources.gbiz && (
             <li>
               gBizINFO（{formatDate(c.sources.gbiz.fetchedAt)}取得）{" "}
-              <a href="https://info.gbiz.go.jp/" target="_blank" rel="noreferrer">
-                gBizINFO（公式サイト）
-              </a>
+              <SourceLink href={SOURCE_URLS.gbiz} label="gBizINFO（公式サイト）" />
             </li>
           )}
           {mhlwAsOf && (
             <li>
               厚労省 公表事案（{formatDate(mhlwAsOf)}掲載）{" "}
-              <a href="https://www.mhlw.go.jp/kinkyu/151106.html" target="_blank" rel="noreferrer">
-                厚生労働省（公式サイト）
-              </a>
+              <SourceLink href={SOURCE_URLS.mhlw} label="厚生労働省（公式サイト）" />
             </li>
           )}
         </ul>

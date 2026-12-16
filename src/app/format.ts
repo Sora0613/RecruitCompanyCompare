@@ -1,8 +1,19 @@
-/** "YYYY-MM-DD..." を [年, 月, 日] にする。解釈できなければ null */
+const JST = new Intl.DateTimeFormat("ja-JP", {
+  timeZone: "Asia/Tokyo",
+  year: "numeric",
+  month: "numeric",
+  day: "numeric",
+});
+
+/** 日付を [年, 月, 日] にする。YYYY-MM-DD はそのまま、ISO日時は JST の日付。解釈できなければ null */
 function parts(s: string): [number, number, number] | null {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
-  if (!m) return null;
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (!/^\d{4}-\d{2}-\d{2}T/.test(s)) return null;
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return null;
+  const get = (type: string) => Number(JST.formatToParts(d).find((p) => p.type === type)?.value);
+  return [get("year"), get("month"), get("day")];
 }
 
 export function formatDate(s: string): string {

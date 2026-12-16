@@ -192,6 +192,7 @@ function applyRole(c: Company, role: Role): void {
           bureau: "東京労働局",
           law: "労働基準法第32条",
           summary: "（架空）時間外労働に関する違反の事例",
+          location: "東京都千代田区（架空）",
         },
       ];
       c.violations = v;
@@ -204,12 +205,14 @@ function applyRole(c: Company, role: Role): void {
           bureau: "大阪労働局",
           law: "労働基準法第36条",
           summary: "（架空）36協定に関する違反の事例",
+          location: "大阪府大阪市（架空）",
         },
         {
           publishedDate: "2026-09-02",
           bureau: "大阪労働局",
           law: "労働基準法第37条",
           summary: "（架空）割増賃金の未払いに関する違反の事例",
+          location: "大阪府堺市（架空）",
         },
       ];
       c.violations = v;

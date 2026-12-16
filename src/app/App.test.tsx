@@ -1,21 +1,26 @@
 // @vitest-environment jsdom
-import { render, screen, within, cleanup } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach } from "vitest";
 import { App } from "./App";
 import { SETTINGS_KEY } from "./settings";
 import { makeDataset } from "./testData";
+import type { Dataset } from "../core";
 
+function mockDataset(ds: Dataset) {
+  globalThis.fetch = vi.fn(async () => ({ ok: true, json: async () => ds }) as Response) as unknown as typeof fetch;
+}
 function mockFetch(ok: boolean, isMock = true) {
-  globalThis.fetch = vi.fn(async () =>
-    ok
-      ? ({ ok: true, json: async () => makeDataset(isMock) } as Response)
-      : ({ ok: false, status: 500, json: async () => ({}) } as Response),
-  ) as unknown as typeof fetch;
+  if (ok) return mockDataset(makeDataset(isMock));
+  globalThis.fetch = vi.fn(async () => ({ ok: false, status: 500, json: async () => ({}) }) as Response) as unknown as typeof fetch;
+}
+function goto(hash: string) {
+  history.replaceState(null, "", hash);
 }
 
 beforeEach(() => {
   localStorage.clear();
+  goto("#/");
 });
 afterEach(() => cleanup());
 
@@ -23,7 +28,8 @@ async function openJudgment(name: string) {
   const user = userEvent.setup();
   render(<App />);
   await user.type(await screen.findByRole("searchbox"), name);
-  await user.click(await screen.findByRole("button", { name: new RegExp(name) }));
+  await user.click(await screen.findByRole("link", { name: new RegExp(name) }));
+  await screen.findByTestId("verdict");
   return user;
 }
 
@@ -35,6 +41,16 @@ describe("読み込み", () => {
   });
   it("失敗時にエラーを表示する", async () => {
     mockFetch(false);
+    render(<App />);
+    expect(await screen.findByText(/データを読み込めませんでした/)).toBeInTheDocument();
+  });
+  it("companies が配列でないデータは読み込み失敗として扱う", async () => {
+    mockDataset({ ...makeDataset(), companies: "x" } as unknown as Dataset);
+    render(<App />);
+    expect(await screen.findByText(/データを読み込めませんでした/)).toBeInTheDocument();
+  });
+  it("null のデータも読み込み失敗として扱う", async () => {
+    mockDataset(null as unknown as Dataset);
     render(<App />);
     expect(await screen.findByText(/データを読み込めませんでした/)).toBeInTheDocument();
   });
@@ -60,14 +76,35 @@ describe("バナー・フッター", () => {
     await screen.findByRole("searchbox");
     expect(screen.queryByText(/サンプルデータ（架空の会社）です/)).not.toBeInTheDocument();
   });
+  it("データ作成日は JST の日付で表示する", async () => {
+    mockDataset({ ...makeDataset(), generatedAt: "2026-12-15T16:00:00Z" });
+    render(<App />);
+    expect(await screen.findByText(/データ作成日：2026年12月16日/)).toBeInTheDocument();
+  });
+});
+
+describe("絵文字を使わない", () => {
+  it("検索・判定・一覧・設定のどの画面にも絵文字がない", async () => {
+    mockFetch(true);
+    const emoji = /\p{Extended_Pictographic}/u;
+    const user = await openJudgment("ゼータ");
+    expect(document.body.textContent).not.toMatch(emoji);
+    goto("#/list?ok=0");
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+    await screen.findAllByTestId("company-row");
+    expect(document.body.textContent).not.toMatch(emoji);
+    await user.click(screen.getByRole("link", { name: /判定のきびしさ/ }));
+    await screen.findByRole("group", { name: "給与" });
+    expect(document.body.textContent).not.toMatch(emoji);
+  });
 });
 
 describe("会社をさがす", () => {
-  it("検索で候補が出て、選ぶと判定画面になる", async () => {
+  it("検索で候補が出て、選ぶと判定画面になり URL が変わる", async () => {
     mockFetch(true);
     await openJudgment("ガンマ");
+    expect(location.hash).toBe("#/company/T00003");
     expect(screen.getByRole("heading", { name: /ガンマ株式会社/ })).toBeInTheDocument();
-    expect(screen.getByTestId("verdict")).toBeInTheDocument();
     expect(screen.getByText(/条件 \d\/5 クリア/)).toBeInTheDocument();
     for (const label of ["給与", "休み", "安定", "定着", "法令違反"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
@@ -85,27 +122,57 @@ describe("会社をさがす", () => {
     const user = userEvent.setup();
     render(<App />);
     await user.type(await screen.findByRole("searchbox"), "1002");
-    expect(await screen.findByRole("button", { name: /ベータ/ })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: /ベータ/ })).toBeInTheDocument();
   });
-  it("もどるで検索に戻る", async () => {
+  it("業種・都道府県が空なら括弧を出さない", async () => {
     mockFetch(true);
-    const user = await openJudgment("ガンマ");
-    await user.click(screen.getByRole("button", { name: "もどる" }));
-    expect(screen.getByRole("searchbox")).toBeInTheDocument();
+    const ds = makeDataset();
+    ds.companies[2] = { ...ds.companies[2]!, industry: "", prefecture: null };
+    mockDataset(ds);
+    goto("#/company/T00003");
+    render(<App />);
+    await screen.findByTestId("verdict");
+    expect(screen.queryByText(/（.*）/, { selector: ".meta" })).not.toBeInTheDocument();
   });
-  it("法令違反の公表事案を事実のまま表示する", async () => {
+  it("業種・都道府県があれば括弧つきで出す", async () => {
     mockFetch(true);
+    await openJudgment("ガンマ");
+    expect(screen.getByText(/（.+・東京都）/, { selector: ".meta" })).toBeInTheDocument();
+  });
+  it("法令違反の公表事案を事実のまま表示し、所在地と注記を出す", async () => {
+    const ds = makeDataset();
+    ds.companies[5] = {
+      ...ds.companies[5]!,
+      violations: [
+        { publishedDate: "2026-10-15", bureau: "大阪労働局", law: "労働基準法第32条", summary: "違法な時間外労働", location: "大阪府大阪市（架空）" },
+        { publishedDate: "2026-03-01", bureau: "東京労働局", law: "労働基準法第24条", summary: "賃金不払" },
+      ],
+    };
+    mockDataset(ds);
     await openJudgment("ゼータ");
     expect(screen.getByText(/厚労省の公表事案に掲載あり（2026年10月公表・大阪労働局）/)).toBeInTheDocument();
     expect(screen.getByText(/労働基準法第32条/)).toBeInTheDocument();
     expect(screen.getByText(/違法な時間外労働/)).toBeInTheDocument();
+    expect(screen.getByText("所在地：大阪府大阪市（架空）")).toBeInTheDocument();
+    expect(screen.getAllByText(/所在地：/)).toHaveLength(1);
+    expect(
+      screen.getByText("事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください"),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("verdict")).toHaveTextContent("要注意");
+    // 日付順（新しい順）
+    const items = screen.getAllByTestId("violation-item").map((e) => e.textContent ?? "");
+    expect(items[0]).toMatch(/2026年10月/);
+    expect(items[1]).toMatch(/2026年3月/);
+  });
+  it("公表事案がなければ注記も出さない", async () => {
+    mockFetch(true);
+    await openJudgment("ベータ");
+    expect(screen.queryByText(/事業場単位の公表のため/)).not.toBeInTheDocument();
   });
   it("赤旗があれば「気をつけたい点」を出す", async () => {
-    mockFetch(true);
     const ds = makeDataset();
     ds.companies[2] = { ...ds.companies[2]!, employees: 50 };
-    globalThis.fetch = vi.fn(async () => ({ ok: true, json: async () => ds }) as Response) as unknown as typeof fetch;
+    mockDataset(ds);
     await openJudgment("ガンマ");
     expect(screen.getByText("気をつけたい点")).toBeInTheDocument();
     expect(screen.getByText(/従業員が100人未満/)).toBeInTheDocument();
@@ -117,25 +184,86 @@ describe("会社をさがす", () => {
   });
 });
 
+describe("ブラウザの戻る", () => {
+  it("もどるボタンで検索に戻り、検索語が残る", async () => {
+    mockFetch(true);
+    const user = await openJudgment("ガンマ");
+    await user.click(screen.getByRole("button", { name: "もどる" }));
+    expect(await screen.findByRole("searchbox")).toHaveValue("ガンマ");
+    expect(location.hash).toBe("#/");
+    expect(await screen.findByRole("link", { name: /ガンマ/ })).toBeInTheDocument();
+  });
+  it("ブラウザの戻る（history.back）でも検索に戻る", async () => {
+    mockFetch(true);
+    await openJudgment("ガンマ");
+    act(() => history.back());
+    expect(await screen.findByRole("searchbox")).toHaveValue("ガンマ");
+  });
+  it("直リンクで開いた判定画面は、もどるでトップへ行く", async () => {
+    mockFetch(true);
+    goto("#/company/T00002");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByTestId("verdict");
+    await user.click(screen.getByRole("button", { name: "もどる" }));
+    expect(await screen.findByRole("searchbox")).toBeInTheDocument();
+    expect(location.hash).toBe("#/");
+  });
+  it("存在しない会社コードは「見つかりませんでした」とトップへのリンク", async () => {
+    mockFetch(true);
+    goto("#/company/NOPE");
+    render(<App />);
+    expect(await screen.findByText(/見つかりませんでした/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /トップ/ })).toHaveAttribute("href", "#/");
+  });
+  it("一覧の絞り込みは URL に載り、判定画面から戻っても残る", async () => {
+    mockFetch(true);
+    goto("#/list");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findAllByTestId("company-row");
+    await user.click(screen.getByRole("checkbox", { name: /応募OKだけ表示/ }));
+    await user.selectOptions(screen.getByLabelText("都道府県"), "大阪府");
+    expect(location.hash).toBe("#/list?prefecture=%E5%A4%A7%E9%98%AA%E5%BA%9C&ok=0");
+    await user.click(within(screen.getByTestId("company-row")).getByRole("link"));
+    await screen.findByTestId("verdict");
+    expect(screen.getByRole("heading", { name: /ゼータ/ })).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "もどる" }));
+    await waitFor(() => expect(screen.getByLabelText("都道府県")).toHaveValue("大阪府"));
+    expect(screen.getByRole("checkbox", { name: /応募OKだけ表示/ })).not.toBeChecked();
+    expect(screen.getAllByTestId("company-row")).toHaveLength(1);
+  });
+  it("絞り込みの変更は履歴を積まない", async () => {
+    mockFetch(true);
+    goto("#/list");
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findAllByTestId("company-row");
+    const before = history.length;
+    await user.selectOptions(screen.getByLabelText("業種"), "銀行業");
+    expect(history.length).toBe(before);
+  });
+});
+
 describe("条件に合う会社", () => {
   async function openList() {
     mockFetch(true);
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole("searchbox");
-    await user.click(screen.getByRole("tab", { name: "条件に合う会社" }));
+    await user.click(screen.getByRole("link", { name: "条件に合う会社" }));
+    await screen.findByRole("checkbox", { name: /応募OKだけ表示/ });
     return user;
   }
-  const names = () =>
-    screen.queryAllByTestId("company-row").map((el) => el.textContent ?? "");
+  const names = () => screen.queryAllByTestId("company-row").map((el) => el.textContent ?? "");
 
   it("応募OKだけを score 降順で表示する（初期オン）", async () => {
     await openList();
+    expect(location.hash).toBe("#/list");
     const rows = names();
     expect(rows.length).toBeGreaterThan(0);
     expect(rows.every((t) => /応募OK/.test(t))).toBe(true);
     expect(rows.some((t) => /ゼータ/.test(t))).toBe(false);
-    // 給与が高い順（イプシロン が ガンマ より先）
     const i = rows.findIndex((t) => /イプシロン/.test(t));
     const j = rows.findIndex((t) => /デルタ/.test(t));
     expect(i).toBeGreaterThanOrEqual(0);
@@ -162,23 +290,28 @@ describe("条件に合う会社", () => {
   });
   it("行をタップすると判定画面が開く", async () => {
     const user = await openList();
-    await user.click(within(screen.getAllByTestId("company-row")[0]!).getByRole("button"));
-    expect(screen.getByTestId("verdict")).toBeInTheDocument();
+    await user.click(within(screen.getAllByTestId("company-row")[0]!).getByRole("link"));
+    expect(await screen.findByTestId("verdict")).toBeInTheDocument();
   });
 });
 
 describe("設定", () => {
+  const openSettings = (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(screen.getByRole("link", { name: /判定のきびしさ/ }));
+
   it("きびしさを変えると判定が変わり localStorage に保存される", async () => {
     mockFetch(true);
     const user = await openJudgment("ガンマ");
     const salaryRow = () => screen.getByTestId("criterion-salary");
-    expect(salaryRow()).toHaveTextContent("✅");
-    await user.click(screen.getByRole("button", { name: /判定のきびしさ/ }));
-    const group = screen.getByRole("group", { name: "給与" });
+    expect(salaryRow()).toHaveTextContent("クリア");
+    await openSettings(user);
+    expect(location.hash).toBe("#/settings");
+    const group = await screen.findByRole("group", { name: "給与" });
     await user.click(within(group).getByRole("button", { name: "きびしめ" }));
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).strictness.salary).toBe("strict");
-    await user.click(screen.getByRole("button", { name: "とじる" }));
-    expect(salaryRow()).toHaveTextContent("❌");
+    await user.click(screen.getByRole("button", { name: "もどる" }));
+    await screen.findByTestId("verdict");
+    expect(salaryRow()).toHaveTextContent("未達");
   });
   it("設定は安定を含まず、保存値を復元する", async () => {
     localStorage.setItem(
@@ -188,10 +321,17 @@ describe("設定", () => {
     mockFetch(true);
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole("button", { name: /判定のきびしさ/ }));
+    await screen.findByRole("searchbox");
+    await openSettings(user);
     expect(screen.queryByRole("group", { name: "安定" })).not.toBeInTheDocument();
-    const g = screen.getByRole("group", { name: "給与" });
+    const g = await screen.findByRole("group", { name: "給与" });
     expect(within(g).getByRole("button", { name: "きびしめ" })).toHaveAttribute("aria-pressed", "true");
+  });
+  it("設定画面は #/settings の直リンクで開ける", async () => {
+    mockFetch(true);
+    goto("#/settings");
+    render(<App />);
+    expect(await screen.findByRole("group", { name: "給与" })).toBeInTheDocument();
   });
   it("localStorage が壊れていても動く", async () => {
     localStorage.setItem(SETTINGS_KEY, "{broken");
@@ -206,12 +346,11 @@ describe("設定", () => {
     });
     const user = userEvent.setup();
     render(<App />);
-    await user.click(await screen.findByRole("button", { name: /判定のきびしさ/ }));
-    await user.click(within(screen.getByRole("group", { name: "給与" })).getByRole("button", { name: "ゆるめ" }));
-    expect(within(screen.getByRole("group", { name: "給与" })).getByRole("button", { name: "ゆるめ" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await screen.findByRole("searchbox");
+    await openSettings(user);
+    const g = await screen.findByRole("group", { name: "給与" });
+    await user.click(within(g).getByRole("button", { name: "ゆるめ" }));
+    expect(within(g).getByRole("button", { name: "ゆるめ" })).toHaveAttribute("aria-pressed", "true");
     spy.mockRestore();
   });
 });

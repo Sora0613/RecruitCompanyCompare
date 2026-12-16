@@ -1,7 +1,7 @@
-import { CRITERION_LABELS } from "../core";
-import type { Strictness, UserSettings } from "../core";
-import { ADJUSTABLE } from "./settings";
-import type { AdjustableKey } from "./settings";
+import { ChevronLeft } from "lucide-react";
+import { ADJUSTABLE_CRITERIA, CRITERION_LABELS } from "../core";
+import type { AdjustableKey, Strictness, UserSettings } from "../core";
+import { CriterionIcon } from "./components/CriterionIcon";
 
 const OPTIONS: { value: Strictness; label: string }[] = [
   { value: "loose", label: "ゆるめ" },
@@ -12,17 +12,24 @@ const OPTIONS: { value: Strictness; label: string }[] = [
 interface Props {
   settings: UserSettings;
   onChange: (key: AdjustableKey, v: Strictness) => void;
-  onClose: () => void;
+  onBack: () => void;
 }
 
-export function SettingsPanel({ settings, onChange, onClose }: Props) {
+export function SettingsPanel({ settings, onChange, onBack }: Props) {
   return (
     <section className="panel" aria-label="判定のきびしさ">
+      <button type="button" className="back" onClick={onBack}>
+        <ChevronLeft size={20} aria-hidden="true" />
+        もどる
+      </button>
       <h2>判定のきびしさ</h2>
       <p className="note">項目ごとに、合格ラインを変えられます。変えるとすぐ判定に反映されます。</p>
-      {ADJUSTABLE.map((key) => (
+      {ADJUSTABLE_CRITERIA.map((key) => (
         <div key={key} role="group" aria-label={CRITERION_LABELS[key]} className="seg-block">
-          <div className="seg-title">{CRITERION_LABELS[key]}</div>
+          <div className="seg-title">
+            <CriterionIcon criterion={key} size={20} />
+            {CRITERION_LABELS[key]}
+          </div>
           <div className="seg">
             {OPTIONS.map((o) => (
               <button
@@ -37,9 +44,6 @@ export function SettingsPanel({ settings, onChange, onClose }: Props) {
           </div>
         </div>
       ))}
-      <button type="button" className="btn primary" onClick={onClose}>
-        とじる
-      </button>
     </section>
   );
 }

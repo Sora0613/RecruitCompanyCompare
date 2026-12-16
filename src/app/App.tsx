@@ -1,76 +1,69 @@
-import { useEffect, useMemo, useState } from "react";
-import { createJudgeContext, judgeCompany } from "../core";
-import type { Company, Dataset } from "../core";
+import { SlidersHorizontal } from "lucide-react";
+import { useMemo, useState } from "react";
+import { createJudgeContext } from "../core";
 import { JudgmentView } from "./JudgmentView";
 import { ListTab } from "./ListTab";
 import { SearchTab } from "./SearchTab";
 import { SettingsPanel } from "./SettingsPanel";
 import { formatDate } from "./format";
+import { HOME_HASH, listHash, SETTINGS_HASH } from "./route";
+import type { ListFilters } from "./route";
+import { useDataset } from "./useDataset";
+import { useRoute } from "./useRoute";
 import { useSettings } from "./settings";
 
-type Tab = "search" | "list";
-type Load = { state: "loading" } | { state: "error" } | { state: "ready"; data: Dataset };
-
 export function App() {
-  const [load, setLoad] = useState<Load>({ state: "loading" });
-  const [tab, setTab] = useState<Tab>("search");
-  const [selected, setSelected] = useState<Company | null>(null);
-  const [showSettings, setShowSettings] = useState(false);
+  const load = useDataset();
+  const { route, replace, back } = useRoute();
   const [settings, setStrictness] = useSettings();
-
-  useEffect(() => {
-    let alive = true;
-    fetch("./data/companies.json")
-      .then((r) => {
-        if (!r.ok) throw new Error(String(r.status));
-        return r.json() as Promise<Dataset>;
-      })
-      .then((data) => alive && setLoad({ state: "ready", data }))
-      .catch(() => alive && setLoad({ state: "error" }));
-    return () => {
-      alive = false;
-    };
-  }, []);
+  // 検索語は画面を行き来しても残す
+  const [query, setQuery] = useState("");
 
   const data = load.state === "ready" ? load.data : null;
   const ctx = useMemo(() => (data ? createJudgeContext(data.companies, settings) : null), [data, settings]);
+  const byCode = useMemo(() => new Map(data?.companies.map((c) => [c.edinetCode, c])), [data]);
 
   let body;
   if (load.state === "loading") body = <p className="status">読み込み中です…</p>;
-  else if (load.state === "error" || !data || !ctx)
+  else if (!data || !ctx)
     body = (
       <p className="status error" role="alert">
         データを読み込めませんでした。通信状態を確認して、ページを開き直してください。
       </p>
     );
-  else if (showSettings)
-    body = (
-      <SettingsPanel settings={settings} onChange={setStrictness} onClose={() => setShowSettings(false)} />
+  else if (route.name === "settings") body = <SettingsPanel settings={settings} onChange={setStrictness} onBack={back} />;
+  else if (route.name === "company") {
+    const company = byCode.get(route.code);
+    body = company ? (
+      <JudgmentView company={company} ctx={ctx} mhlwAsOf={data.mhlwAsOf} onBack={back} />
+    ) : (
+      <div className="status">
+        <p>見つかりませんでした。</p>
+        <a className="btn" href={HOME_HASH}>
+          トップへ
+        </a>
+      </div>
     );
-  else if (selected)
-    body = (
-      <JudgmentView
-        company={selected}
-        judgment={judgeCompany(selected, ctx)}
-        mhlwAsOf={data.mhlwAsOf}
-        onBack={() => setSelected(null)}
-      />
-    );
-  else
+  } else
     body = (
       <>
-        <div role="tablist" className="tabs">
-          <button role="tab" type="button" aria-selected={tab === "search"} onClick={() => setTab("search")}>
+        <nav className="tabs" aria-label="表示の切り替え">
+          <a href={HOME_HASH} aria-current={route.name === "search" ? "page" : undefined}>
             会社をさがす
-          </button>
-          <button role="tab" type="button" aria-selected={tab === "list"} onClick={() => setTab("list")}>
+          </a>
+          <a href={listHash({ industry: "", prefecture: "", okOnly: true })} aria-current={route.name === "list" ? "page" : undefined}>
             条件に合う会社
-          </button>
-        </div>
-        {tab === "search" ? (
-          <SearchTab companies={data.companies} onSelect={setSelected} />
+          </a>
+        </nav>
+        {route.name === "search" ? (
+          <SearchTab companies={data.companies} query={query} onQueryChange={setQuery} />
         ) : (
-          <ListTab companies={data.companies} ctx={ctx} onSelect={setSelected} />
+          <ListTab
+            companies={data.companies}
+            ctx={ctx}
+            filters={route.filters}
+            onFiltersChange={(f: ListFilters) => replace(listHash(f))}
+          />
         )}
       </>
     );
@@ -80,10 +73,11 @@ export function App() {
       {data?.isMock && <div className="mock-banner">サンプルデータ（架空の会社）です</div>}
       <header className="header">
         <h1>就活チェッカー</h1>
-        {data && !showSettings && (
-          <button type="button" className="btn" onClick={() => setShowSettings(true)}>
-            ⚙ 判定のきびしさ
-          </button>
+        {data && route.name !== "settings" && (
+          <a className="btn" href={SETTINGS_HASH}>
+            <SlidersHorizontal size={18} aria-hidden="true" />
+            判定のきびしさ
+          </a>
         )}
       </header>
       <main>{body}</main>

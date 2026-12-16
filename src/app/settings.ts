@@ -1,23 +1,24 @@
 import { useCallback, useState } from "react";
-import { DEFAULT_SETTINGS } from "../core";
-import type { Strictness, UserSettings } from "../core";
+import { ADJUSTABLE_CRITERIA, DEFAULT_SETTINGS } from "../core";
+import type { AdjustableKey, Strictness, UserSettings } from "../core";
 
 export const SETTINGS_KEY = "recruit-settings-v1";
 
-export type AdjustableKey = "salary" | "holiday" | "tenure";
-export const ADJUSTABLE: AdjustableKey[] = ["salary", "holiday", "tenure"];
-
 const isStrictness = (v: unknown): v is Strictness => v === "loose" || v === "normal" || v === "strict";
 
+/** 古いキー（stability など）や不正な値は無視して読み込む */
 export function loadSettings(): UserSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    const s = (JSON.parse(raw) as { strictness?: Record<string, unknown> } | null)?.strictness;
+    const parsed: unknown = JSON.parse(raw);
+    const s = (parsed as { strictness?: Record<string, unknown> } | null)?.strictness;
     const next = { ...DEFAULT_SETTINGS.strictness };
-    for (const k of ADJUSTABLE) {
-      const v = s?.[k];
-      if (isStrictness(v)) next[k] = v;
+    if (typeof s === "object" && s !== null) {
+      for (const k of ADJUSTABLE_CRITERIA) {
+        const v = s[k];
+        if (isStrictness(v)) next[k] = v;
+      }
     }
     return { strictness: next };
   } catch {
