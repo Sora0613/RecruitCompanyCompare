@@ -1,7 +1,7 @@
 import { Check, Minus, X } from "lucide-react";
 import type { CriterionStatus } from "../../core";
 
-const STATUS_TEXT: Record<CriterionStatus, string> = { pass: "クリア", fail: "未達", nodata: "データなし" };
+const STATUS_TEXT: Record<CriterionStatus, string> = { pass: "基準内", fail: "基準外", nodata: "データなし" };
 const STATUS_ICON = { pass: Check, fail: X, nodata: Minus } as const;
 
 export function StatusMark({ status }: { status: CriterionStatus }) {

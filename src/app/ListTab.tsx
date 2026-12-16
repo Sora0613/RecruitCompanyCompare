@@ -3,7 +3,7 @@ import { judgeCompany } from "../core";
 import type { Company, JudgeContext, Judgment } from "../core";
 import { CompanyRow } from "./components/CompanyRow";
 import { VerdictBadge } from "./components/VerdictBadge";
-import { OK_ONLY_EMPTY_HINT, PAGE_SIZE } from "./constants";
+import { DISCLAIMER_NOTE, OK_ONLY_EMPTY_HINT, PAGE_SIZE } from "./constants";
 import type { ListFilters } from "./route";
 
 interface Props {
@@ -93,10 +93,11 @@ export function ListTab({ companies, ctx, filters, onFiltersChange }: Props) {
         </label>
         <label className="check">
           <input type="checkbox" checked={okOnly} onChange={(e) => onFiltersChange({ ...filters, okOnly: e.target.checked })} />
-          <span>条件クリアの会社だけ表示</span>
+          <span>すべての項目が基準内の会社だけ表示</span>
         </label>
       </div>
       <p className="sub">都道府県は本社の所在地です</p>
+      <p className="sub note-small">{DISCLAIMER_NOTE}</p>
       <p className="note">{rows.length}社</p>
       {rows.length === 0 && <p className="note">条件に合う会社がありません。条件をゆるめてみてください。</p>}
       {rows.length === 0 && okOnly && matched.length > 0 && <p className="note">{OK_ONLY_EMPTY_HINT}</p>}

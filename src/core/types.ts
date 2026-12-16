@@ -1,7 +1,7 @@
 // バッチ（batch/）と画面（src/app/）が共有するデータ契約。
 // 変更する場合は docs/SPEC.md も合わせて更新すること。
 
-/** 法令違反の公表事案（厚労省「労働基準関係法令違反に係る公表事案」） */
+/** 法令違反の公表事案（厚生労働省「労働基準関係法令違反に係る公表事案」） */
 export interface Violation {
   /** 公表日 YYYY-MM-DD */
   publishedDate: string;
@@ -56,7 +56,7 @@ export interface Company {
    *  ※残業時間・年間休日・有給取得率は公的な一括データに無いため扱わない（gBizINFO の残業時間は 2026-12 時点で空） */
   maleParentalLeaveRate: number | null;
 
-  /** 厚労省の公表事案。該当なしは空配列 */
+  /** 厚生労働省の公表事案。該当なしは空配列 */
   violations: Violation[];
 
   sources: SourceInfo;
@@ -65,7 +65,7 @@ export interface Company {
 export interface Dataset {
   /** データ生成日時 ISO8601 */
   generatedAt: string;
-  /** 厚労省 公表事案PDFの掲載日 YYYY-MM-DD（取得できなければ null） */
+  /** 厚生労働省 公表事案PDFの掲載日 YYYY-MM-DD（取得できなければ null） */
   mhlwAsOf: string | null;
   /** 仮データなら true（画面に「サンプルデータ」と表示する） */
   isMock: boolean;

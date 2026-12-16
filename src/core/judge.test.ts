@@ -167,7 +167,7 @@ describe("安定（純利益）", () => {
     expect(crit(st([null, -1, -1]), "stability").status).toBe("fail");
   });
   it("valueText", () => {
-    expect(crit(st([1, -1, 1]), "stability").valueText).toBe("直近3期のうち赤字 1期");
+    expect(crit(st([1, -1, 1]), "stability").valueText).toBe("直近3期のうち当期純損失 1期");
     expect(crit(st([]), "stability").valueText).toBe("データなし");
   });
 });

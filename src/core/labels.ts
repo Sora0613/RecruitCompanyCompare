@@ -2,16 +2,16 @@ import { HIGH_TURNOVER_AGE, HIGH_TURNOVER_TENURE_YEARS, TOO_SMALL_EMPLOYEES } fr
 import type { CriterionKey, RedFlag, Verdict } from "./types";
 
 export const CRITERION_LABELS: Record<CriterionKey, string> = {
-  salary: "給与",
-  stability: "安定",
-  workstyle: "働きやすさ",
-  violation: "法令違反",
+  salary: "平均年収",
+  stability: "純損益",
+  workstyle: "勤続・育休",
+  violation: "公表事案",
 };
 
 export const VERDICT_LABELS: Record<Verdict, string> = {
   ok: "条件クリア",
   conditional: "一部クリア",
-  caution: "要確認",
+  caution: "確認事項あり",
 };
 
 /** 確認しておきたい点。企業を評価する語は使わず、公開データ上の事実だけを書く */

@@ -1,6 +1,7 @@
 import { SlidersHorizontal } from "lucide-react";
 import { useMemo, useState } from "react";
 import { createJudgeContext } from "../core";
+import { ABOUT_ITEMS, ABOUT_TITLE, FOOTER_NOTE } from "./constants";
 import { JudgmentView } from "./JudgmentView";
 import { ListTab } from "./ListTab";
 import { SearchTab } from "./SearchTab";
@@ -76,14 +77,22 @@ export function App() {
         {data && route.name !== "settings" && (
           <a className="btn" href={SETTINGS_HASH}>
             <SlidersHorizontal size={18} aria-hidden="true" />
-            判定のきびしさ
+            基準の設定
           </a>
         )}
       </header>
       <main>{body}</main>
       <footer className="footer">
-        <p>公開データに基づく参考情報です。最終判断はご自身で</p>
+        <p>{FOOTER_NOTE}</p>
         {data && <p>データ作成日：{formatDate(data.generatedAt)}</p>}
+        <details className="about">
+          <summary>{ABOUT_TITLE}</summary>
+          <ul>
+            {ABOUT_ITEMS.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </details>
       </footer>
     </div>
   );

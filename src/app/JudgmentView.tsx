@@ -5,7 +5,7 @@ import type { Company, JudgeContext, Violation } from "../core";
 import { CriterionIcon } from "./components/CriterionIcon";
 import { StatusMark } from "./components/StatusMark";
 import { VERDICT_ICONS } from "./components/VerdictBadge";
-import { DISCLAIMER_NOTE, HOLDING_COMPANY_NOTE, HOLDING_COMPANY_RATIO, SOURCE_URLS, UNCOVERED_ITEMS_NOTE, VIOLATION_NOTE } from "./constants";
+import { DISCLAIMER_NOTE, VIOLATION_ITEM_LABEL, VIOLATION_SOURCE_NOTE, HOLDING_COMPANY_NOTE, HOLDING_COMPANY_RATIO, SOURCE_URLS, UNCOVERED_ITEMS_NOTE, VIOLATION_NOTE } from "./constants";
 import { formatDate, formatIndustryRank, formatMonth } from "./format";
 
 interface Props {
@@ -72,10 +72,11 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
         <div>
           <div className="verdict-text">{VERDICT_LABELS[j.verdict]}</div>
           <p className="cleared">
-            条件 {j.passedCount}/{j.totalCount} クリア
+            {j.totalCount}項目中 {j.passedCount}項目が基準内
           </p>
         </div>
       </div>
+      <p className="sub note-small">{DISCLAIMER_NOTE}</p>
 
       <ul className="criteria">
         {j.criteria.map((r) => (
@@ -110,12 +111,12 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
 
       {violations.length > 0 && (
         <section className="box">
-          <h3>厚労省の公表事案</h3>
+          <h3>厚生労働省の公表事案</h3>
           <ul className="plain">
             {violations.map(({ key, v }) => (
               <li key={key} data-testid="violation-item">
                 <p>
-                  厚労省の公表事案に掲載あり（{formatMonth(v.publishedDate)}公表・{v.bureau}）
+                  {VIOLATION_ITEM_LABEL}（{formatMonth(v.publishedDate)}公表・{v.bureau}）
                 </p>
                 <p className="sub">違反法条：{v.law}</p>
                 <p className="sub">概要：{v.summary}</p>
@@ -123,11 +124,9 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
               </li>
             ))}
           </ul>
-          <p className="sub note-small">{VIOLATION_NOTE}</p>
+          <p className="sub note-small">{VIOLATION_SOURCE_NOTE}{VIOLATION_NOTE}</p>
         </section>
       )}
-
-      <p className="sub note-small">{DISCLAIMER_NOTE}</p>
 
       <section className="box sources">
         <h3>出典と時点</h3>
@@ -146,7 +145,7 @@ export function JudgmentView({ company: c, ctx, mhlwAsOf, onBack }: Props) {
           )}
           {mhlwAsOf && (
             <li>
-              厚労省 公表事案（{formatDate(mhlwAsOf)}掲載）{" "}
+              厚生労働省 公表事案（{formatDate(mhlwAsOf)}掲載）{" "}
               <SourceLink href={SOURCE_URLS.mhlw} label="厚生労働省（公式サイト）" />
             </li>
           )}

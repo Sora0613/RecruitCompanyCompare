@@ -36,7 +36,7 @@ function setup(companies: Company[]) {
 }
 const rows = () => screen.queryAllByTestId("company-row").map((e) => e.textContent ?? "");
 const uncheckOk = (user: ReturnType<typeof userEvent.setup>) =>
-  user.click(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ }));
+  user.click(screen.getByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ }));
 
 describe("ListTab", () => {
   it("会社が0社なら0社と案内文を出し、選択肢は「すべて」だけ", () => {
@@ -53,7 +53,7 @@ describe("ListTab", () => {
     expect(screen.getByText(/条件に合う会社がありません/)).toBeInTheDocument();
     expect(
       screen.getByText(
-        "データが足りず判定できない項目がある会社は「一部クリア」になります。チェックを外すと表示されます",
+        "データが無い項目がある会社は「一部クリア」になります。チェックを外すと表示されます",
       ),
     ).toBeInTheDocument();
     await uncheckOk(user);
@@ -101,7 +101,7 @@ describe("ListTab", () => {
     expect(rows()).toHaveLength(1);
     expect(rows()[0]).toMatch(/会社2.*電気機器・東京都/);
   });
-  it("おすすめ度（score）の高い順に並ぶ", async () => {
+  it("並び順スコア（score）の高い順に並ぶ", async () => {
     const { user } = setup([good(1), good(3), good(2)]);
     await uncheckOk(user);
     expect(rows().map((t) => /会社(\d)/.exec(t)![1])).toEqual(["3", "2", "1"]);

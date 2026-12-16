@@ -4,11 +4,11 @@ import { ADJUSTABLE_CRITERIA, CRITERION_LABELS, DEFAULT_SETTINGS, RED_FLAG_LABEL
 describe("labels", () => {
   it("CRITERION_LABELS", () => {
     expect(CRITERION_LABELS).toEqual({
-      salary: "給与", stability: "安定", workstyle: "働きやすさ", violation: "法令違反",
+      salary: "平均年収", stability: "純損益", workstyle: "勤続・育休", violation: "公表事案",
     });
   });
   it("VERDICT_LABELS", () => {
-    expect(VERDICT_LABELS).toEqual({ ok: "条件クリア", conditional: "一部クリア", caution: "要確認" });
+    expect(VERDICT_LABELS).toEqual({ ok: "条件クリア", conditional: "一部クリア", caution: "確認事項あり" });
   });
   it("RED_FLAG_LABELS はデータの事実だけを述べる中立表現", () => {
     expect(RED_FLAG_LABELS).toEqual({

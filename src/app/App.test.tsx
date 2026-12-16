@@ -69,6 +69,9 @@ describe("バナー・フッター", () => {
     expect(await screen.findByText(/サンプルデータ（架空の会社）です/)).toBeInTheDocument();
     expect(screen.getByText(/公開データに基づく参考情報です。最終判断はご自身で/)).toBeInTheDocument();
     expect(screen.getByText(/2026年12月16日/)).toBeInTheDocument();
+    expect(screen.getByText("このアプリについて")).toBeInTheDocument();
+    expect(screen.getByText(/金融庁・経済産業省・厚生労働省および掲載企業とは関係ありません/)).toBeInTheDocument();
+    expect(screen.getByText(/いかなる損害についても、作成者は責任を負いません/)).toBeInTheDocument();
   });
   it("isMock でなければバナーは出ない", async () => {
     mockFetch(true, false);
@@ -93,8 +96,8 @@ describe("絵文字を使わない", () => {
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     await screen.findAllByTestId("company-row");
     expect(document.body.textContent).not.toMatch(emoji);
-    await user.click(screen.getByRole("link", { name: /判定のきびしさ/ }));
-    await screen.findByRole("group", { name: "給与" });
+    await user.click(screen.getByRole("link", { name: /基準の設定/ }));
+    await screen.findByRole("group", { name: "平均年収" });
     expect(document.body.textContent).not.toMatch(emoji);
   });
 });
@@ -105,13 +108,13 @@ describe("会社をさがす", () => {
     await openJudgment("ガンマ");
     expect(location.hash).toBe("#/company/T00003");
     expect(screen.getByRole("heading", { name: /ガンマ株式会社/ })).toBeInTheDocument();
-    expect(screen.getByText(/条件 \d\/4 クリア/)).toBeInTheDocument();
-    for (const label of ["給与", "安定", "働きやすさ", "法令違反"]) {
+    expect(screen.getByText(/4項目中 \d項目が基準内/)).toBeInTheDocument();
+    for (const label of ["平均年収", "純損益", "勤続・育休", "公表事案"]) {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
     expect(screen.getByText(/有価証券報告書（2026年3月期）/)).toBeInTheDocument();
     expect(screen.getByText(/gBizINFO（2026年12月1日取得）/)).toBeInTheDocument();
-    expect(screen.getByText(/厚労省 公表事案（2026年11月30日掲載）/)).toBeInTheDocument();
+    expect(screen.getByText(/厚生労働省 公表事案（2026年11月30日掲載）/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /EDINET/ })).toHaveAttribute(
       "href",
       "https://disclosure2.edinet-fsa.go.jp/",
@@ -138,7 +141,7 @@ describe("会社をさがす", () => {
     mockFetch(true);
     await openJudgment("ガンマ");
     expect(
-      screen.getByText("年間休日・残業時間・有給取得率は公的な一括データが無いため判定に含めていません。各社の採用ページでご確認ください"),
+      screen.getByText("年間休日・残業時間・有給取得率は公的な一括データが無いため、確認項目に含めていません。各社の採用ページでご確認ください"),
     ).toBeInTheDocument();
   });
   it("連結従業員がある場合はグループ全体の従業員数を表示する", async () => {
@@ -164,8 +167,15 @@ describe("会社をさがす", () => {
     mockFetch(true);
     await openJudgment("ガンマ");
     expect(
-      screen.getByText("判定は公開データの数値を一定の基準で機械的に当てはめた結果で、企業の良し悪しを評価するものではありません"),
+      screen.getByText("表示は、あなたが選んだ基準に公開データの数値が当てはまるかを機械的に確認したものです。企業の評価・推奨・批判ではありません。"),
     ).toBeInTheDocument();
+  });
+  it("一覧画面にも短い注意書きを表示する", async () => {
+    mockFetch(true);
+    goto("#/list");
+    render(<App />);
+    await screen.findByRole("checkbox", { name: /すべての項目が基準内/ });
+    expect(screen.getByText(/企業の評価・推奨・批判ではありません/)).toBeInTheDocument();
   });
   it("連結が単体の3倍以上なら持株会社の注記を出す", async () => {
     const ds = makeDataset();
@@ -204,15 +214,16 @@ describe("会社をさがす", () => {
     };
     mockDataset(ds);
     await openJudgment("ゼータ");
-    expect(screen.getByText(/厚労省の公表事案に掲載あり（2026年10月公表・大阪労働局）/)).toBeInTheDocument();
+    expect(screen.getByText(/厚生労働省「労働基準関係法令違反に係る公表事案」に掲載あり（2026年10月公表・大阪労働局）/)).toBeInTheDocument();
+    expect(screen.getByText(/内容は公表資料の記載を転記したものです。公表期間（公表日から概ね1年）を過ぎた事案は含みません。/)).toBeInTheDocument();
     expect(screen.getByText(/労働基準法第32条/)).toBeInTheDocument();
     expect(screen.getByText(/違法な時間外労働/)).toBeInTheDocument();
     expect(screen.getByText("所在地：大阪府大阪市（架空）")).toBeInTheDocument();
     expect(screen.getAllByText(/所在地：/)).toHaveLength(1);
     expect(
-      screen.getByText("事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください"),
+      screen.getByText(/事業場単位の公表のため、本社とは別の拠点の事案や、同名の別会社の可能性もあります。所在地をご確認ください/),
     ).toBeInTheDocument();
-    expect(screen.getByTestId("verdict")).toHaveTextContent("要確認");
+    expect(screen.getByTestId("verdict")).toHaveTextContent("確認事項あり");
     // 日付順（新しい順）
     const items = screen.getAllByTestId("violation-item").map((e) => e.textContent ?? "");
     expect(items[0]).toMatch(/2026年10月/);
@@ -276,7 +287,7 @@ describe("ブラウザの戻る", () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findAllByTestId("company-row");
-    await user.click(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ }));
+    await user.click(screen.getByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ }));
     await user.selectOptions(screen.getByLabelText("都道府県"), "大阪府");
     expect(location.hash).toBe("#/list?prefecture=%E5%A4%A7%E9%98%AA%E5%BA%9C&ok=0");
     await user.click(within(screen.getByTestId("company-row")).getByRole("link"));
@@ -284,7 +295,7 @@ describe("ブラウザの戻る", () => {
     expect(screen.getByRole("heading", { name: /ゼータ/ })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "もどる" }));
     await waitFor(() => expect(screen.getByLabelText("都道府県")).toHaveValue("大阪府"));
-    expect(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ })).not.toBeChecked();
+    expect(screen.getByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ })).not.toBeChecked();
     expect(screen.getAllByTestId("company-row")).toHaveLength(1);
   });
   it("絞り込みの変更は履歴を積まない", async () => {
@@ -306,7 +317,7 @@ describe("条件に合う会社", () => {
     render(<App />);
     await screen.findByRole("searchbox");
     await user.click(screen.getByRole("link", { name: "条件に合う会社" }));
-    await screen.findByRole("checkbox", { name: /条件クリアの会社だけ表示/ });
+    await screen.findByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ });
     return user;
   }
   const names = () => screen.queryAllByTestId("company-row").map((el) => el.textContent ?? "");
@@ -323,9 +334,9 @@ describe("条件に合う会社", () => {
     expect(i).toBeGreaterThanOrEqual(0);
     expect(i).toBeLessThan(j);
   });
-  it("チェックを外すと全社が出て、要確認は最後", async () => {
+  it("チェックを外すと全社が出て、確認事項ありは最後", async () => {
     const user = await openList();
-    await user.click(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ }));
+    await user.click(screen.getByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ }));
     const rows = names();
     expect(rows).toHaveLength(7);
     expect(rows[rows.length - 1]).toMatch(/ゼータ/);
@@ -333,7 +344,7 @@ describe("条件に合う会社", () => {
   });
   it("業種・都道府県で絞り込める", async () => {
     const user = await openList();
-    await user.click(screen.getByRole("checkbox", { name: /条件クリアの会社だけ表示/ }));
+    await user.click(screen.getByRole("checkbox", { name: /すべての項目が基準内の会社だけ表示/ }));
     await user.selectOptions(screen.getByLabelText("業種"), "銀行業");
     expect(names()).toHaveLength(1);
     expect(names()[0]).toMatch(/ヒツジ銀行/);
@@ -351,21 +362,21 @@ describe("条件に合う会社", () => {
 
 describe("設定", () => {
   const openSettings = (user: ReturnType<typeof userEvent.setup>) =>
-    user.click(screen.getByRole("link", { name: /判定のきびしさ/ }));
+    user.click(screen.getByRole("link", { name: /基準の設定/ }));
 
   it("きびしさを変えると判定が変わり localStorage に保存される", async () => {
     mockFetch(true);
     const user = await openJudgment("ガンマ");
     const salaryRow = () => screen.getByTestId("criterion-salary");
-    expect(salaryRow()).toHaveTextContent("クリア");
+    expect(salaryRow()).toHaveTextContent("基準内");
     await openSettings(user);
     expect(location.hash).toBe("#/settings");
-    const group = await screen.findByRole("group", { name: "給与" });
+    const group = await screen.findByRole("group", { name: "平均年収" });
     await user.click(within(group).getByRole("button", { name: "きびしめ" }));
     expect(JSON.parse(localStorage.getItem(SETTINGS_KEY)!).strictness.salary).toBe("strict");
     await user.click(screen.getByRole("button", { name: "もどる" }));
     await screen.findByTestId("verdict");
-    expect(salaryRow()).toHaveTextContent("未達");
+    expect(salaryRow()).toHaveTextContent("基準外");
   });
   it("設定は安定を含まず、保存値を復元する", async () => {
     localStorage.setItem(
@@ -377,10 +388,10 @@ describe("設定", () => {
     render(<App />);
     await screen.findByRole("searchbox");
     await openSettings(user);
-    expect(screen.queryByRole("group", { name: "安定" })).not.toBeInTheDocument();
-    const g = await screen.findByRole("group", { name: "給与" });
+    expect(screen.queryByRole("group", { name: "純損益" })).not.toBeInTheDocument();
+    const g = await screen.findByRole("group", { name: "平均年収" });
     expect(within(g).getByRole("button", { name: "きびしめ" })).toHaveAttribute("aria-pressed", "true");
-    const w = screen.getByRole("group", { name: "働きやすさ" });
+    const w = screen.getByRole("group", { name: "勤続・育休" });
     expect(within(w).getByRole("button", { name: "ゆるめ" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("group", { name: "休み" })).not.toBeInTheDocument();
     expect(screen.queryByRole("group", { name: "定着" })).not.toBeInTheDocument();
@@ -389,7 +400,7 @@ describe("設定", () => {
     mockFetch(true);
     goto("#/settings");
     render(<App />);
-    expect(await screen.findByRole("group", { name: "給与" })).toBeInTheDocument();
+    expect(await screen.findByRole("group", { name: "平均年収" })).toBeInTheDocument();
   });
   it("localStorage が壊れていても動く", async () => {
     localStorage.setItem(SETTINGS_KEY, "{broken");
@@ -406,7 +417,7 @@ describe("設定", () => {
     render(<App />);
     await screen.findByRole("searchbox");
     await openSettings(user);
-    const g = await screen.findByRole("group", { name: "給与" });
+    const g = await screen.findByRole("group", { name: "平均年収" });
     await user.click(within(g).getByRole("button", { name: "ゆるめ" }));
     expect(within(g).getByRole("button", { name: "ゆるめ" })).toHaveAttribute("aria-pressed", "true");
     spy.mockRestore();

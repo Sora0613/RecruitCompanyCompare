@@ -26,8 +26,8 @@ export function formatMonth(s: string): string {
   return p ? `${p[0]}年${p[1]}月` : s;
 }
 
-/** 業種内の上位%を表示用の文にする。50%を超える場合は「下半分」とする */
+/** 業種内の上位%を表示用の文にする。50%を超える場合は「中央値以下」とする */
 export function formatIndustryRank(topPercent: number): string {
   const p = Math.round(topPercent);
-  return p <= 50 ? `同じ業種の中で上位 ${p}%` : "同じ業種の中では下半分";
+  return p <= 50 ? `同じ業種の中で上位 ${p}%` : "同じ業種の中央値以下";
 }

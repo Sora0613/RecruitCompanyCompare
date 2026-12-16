@@ -17,13 +17,13 @@ interface Props {
 
 export function SettingsPanel({ settings, onChange, onBack }: Props) {
   return (
-    <section className="panel" aria-label="判定のきびしさ">
+    <section className="panel" aria-label="基準の設定">
       <button type="button" className="back" onClick={onBack}>
         <ChevronLeft size={20} aria-hidden="true" />
         もどる
       </button>
-      <h2>判定のきびしさ</h2>
-      <p className="note">項目ごとに、合格ラインを変えられます。変えるとすぐ判定に反映されます。</p>
+      <h2>基準の設定</h2>
+      <p className="note">項目ごとに、基準の高さを変えられます。変えるとすぐ結果に反映されます。</p>
       {ADJUSTABLE_CRITERIA.map((key) => (
         <div key={key} role="group" aria-label={CRITERION_LABELS[key]} className="seg-block">
           <div className="seg-title">

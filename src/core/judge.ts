@@ -203,8 +203,8 @@ function stabilityResult(c: Company): CriterionResult {
   return {
     key: "stability",
     status: nodata ? "nodata" : statusOf(losses < LOSS_PERIODS_LIMIT),
-    valueText: nodata ? NO_DATA : `直近${STABILITY_PERIODS}期のうち赤字 ${losses}期`,
-    thresholdText: `基準 赤字が${LOSS_PERIODS_LIMIT}期未満（直近${STABILITY_PERIODS}期）`,
+    valueText: nodata ? NO_DATA : `直近${STABILITY_PERIODS}期のうち当期純損失 ${losses}期`,
+    thresholdText: `基準 当期純損失が${LOSS_PERIODS_LIMIT}期未満（直近${STABILITY_PERIODS}期）`,
     industryTopPercent: null,
   };
 }

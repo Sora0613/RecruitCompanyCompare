@@ -25,8 +25,8 @@ describe("formatIndustryRank", () => {
     expect(formatIndustryRank(25)).toBe("同じ業種の中で上位 25%");
     expect(formatIndustryRank(50)).toBe("同じ業種の中で上位 50%");
   });
-  it("50%を超えたら「下半分」と表示する", () => {
-    expect(formatIndustryRank(51)).toBe("同じ業種の中では下半分");
-    expect(formatIndustryRank(100)).toBe("同じ業種の中では下半分");
+  it("50%を超えたら「中央値以下」と表示する", () => {
+    expect(formatIndustryRank(51)).toBe("同じ業種の中央値以下");
+    expect(formatIndustryRank(100)).toBe("同じ業種の中央値以下");
   });
 });
