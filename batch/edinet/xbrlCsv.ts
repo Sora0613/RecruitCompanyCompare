@@ -5,12 +5,19 @@
 //  - 見出し：要素ID / 項目名 / コンテキストID / 相対年度 / 連結・個別 / 期間・時点 / ユニットID / 単位 / 値
 // 要素名・コンテキストID は金融庁「2026年版 EDINETタクソノミ」サンプルインスタンス
 // （有価証券報告書 jpcrp030000-asr）で確認。
+// 男性育休取得率: 要素名は 1e_ElementList.xlsx、単位（比率 0.888 = 88.8%、num:percentItemType・unitRef=pure）は
+//   サンプルインスタンス jpcrp030000-asr-001_X99001-000_2026-03-31_01_2026-06-12.xbrl で確認。
 // 未確認: 実際の type=5 CSV で「コンテキストID」列がインスタンスの contextRef と同じ表記かどうか
 //         （ガイドは「XBRLファイル内の各項目の相対期間又は時点」と説明）。
 import { parseDelimited } from "../csv";
 
 export interface EdinetFacts {
+  /** 従業員数（提出会社単体） */
   employees: number | null;
+  /** 従業員数（連結）。連結の値がなければ null */
+  consolidatedEmployees: number | null;
+  /** 男性労働者の育児休業取得率（0〜100の%、提出会社の指標）。開示がなければ null */
+  maleParentalLeaveRate: number | null;
   averageAge: number | null;
   averageTenureYears: number | null;
   averageAnnualSalaryYen: number | null;
@@ -46,6 +53,17 @@ const EL = {
   tenureMonths: "AverageLengthOfServiceMonthsInformationAboutReportingCompanyInformationAboutEmployees",
   salary: "AverageAnnualSalaryInformationAboutReportingCompanyInformationAboutEmployees",
 };
+
+// 男性労働者の育児休業取得率（提出会社の指標）。要素名 = 労働者区分 + 算出方法 + 末尾。
+// 優先順位: 労働者区分（全労働者 > 正規雇用）を先に見て、その中で算出方法（女性活躍推進法 > 育介法71条の6第1号 > 同第2号）の順に最初に値があるものを採る。
+// 非正規雇用・連結子会社の指標は使わない。
+const LEAVE_WORKERS = ["AllEmployees", "RegularEmployees"];
+const LEAVE_METHODS = [
+  "CalculatedBasedOnProvisionsOfActOnPromotionOfWomensActiveEngagementInProfessionalLife",
+  "CalculatedBasedOnProvisionsOfArticle714Item1OfOrdinanceForEnforcementOfActOnChildcareLeaveCaregiverLeaveAndOtherMeasuresForTheWelfareOfWorkersCaringForChildrenOrOtherFamilyMembers",
+  "CalculatedBasedOnProvisionsOfArticle714Item2OfOrdinanceForEnforcementOfActOnChildcareLeaveCaregiverLeaveAndOtherMeasuresForTheWelfareOfWorkersCaringForChildrenOrOtherFamilyMembers",
+];
+const LEAVE_TAIL = "RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany";
 
 /** 継続企業の前提に関する注記（財務諸表の注記。連結・個別）。注記がある会社だけが出力する要素 */
 const GC_NOTE_ELEMENTS = [
@@ -134,6 +152,21 @@ export function extractFacts(csvText: string): EdinetFacts {
   const averageTenureYears = yearsWithMonths(facts, EL.tenure, EL.tenureMonths, [instant + NON_CONSOL, instant]);
   const averageAnnualSalaryYen = num(facts, EL.salary, [instant + NON_CONSOL, instant]);
 
+  // 連結従業員数：単体（NonConsolidatedMember）と連結（メンバーなし）が両方ある場合のみ、メンバーなしを連結とみなす
+  const consolidatedEmployees = num(facts, EL.employees, [instant + NON_CONSOL]) !== null ? num(facts, EL.employees, [instant]) : null;
+
+  // 男性育休取得率: XBRL の値は比率（0.888）なので 100 倍して%にする（浮動小数誤差は丸める。100%超も切らない）
+  let maleParentalLeaveRate: number | null = null;
+  leave: for (const who of LEAVE_WORKERS) {
+    for (const method of LEAVE_METHODS) {
+      const ratio = num(facts, who + method + LEAVE_TAIL, [instant + NON_CONSOL, instant]);
+      if (ratio !== null) {
+        maleParentalLeaveRate = Math.round(ratio * 100 * 1e6) / 1e6;
+        break leave;
+      }
+    }
+  }
+
   const gotAnything =
     [employees, averageAge, averageTenureYears, averageAnnualSalaryYen].some((v) => v !== null) ||
     netIncomeHistory.some((v) => v !== null);
@@ -149,5 +182,5 @@ export function extractFacts(csvText: string): EdinetFacts {
     });
   }
 
-  return { employees, averageAge, averageTenureYears, averageAnnualSalaryYen, netIncomeHistory, goingConcernNote };
+  return { employees, consolidatedEmployees, maleParentalLeaveRate, averageAge, averageTenureYears, averageAnnualSalaryYen, netIncomeHistory, goingConcernNote };
 }

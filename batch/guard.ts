@@ -5,7 +5,7 @@ import type { Dataset } from "../src/core/types";
 export const MIN_COMPANY_RATIO = 0.8;
 /** 有報から値を取れた会社が全体のこの割合未満なら NG */
 export const MIN_COVERAGE_RATIO = 0.5;
-/** 有報の値がある会社数・残業時間がある会社数・公表事案の総数が前回のこの割合未満に急減したら NG */
+/** 有報の値がある会社数・男性育休取得率がある会社数・公表事案の総数が前回のこの割合未満に急減したら NG */
 export const MIN_PREVIOUS_RATIO = 0.7;
 
 export interface GuardResult {
@@ -17,22 +17,22 @@ export interface DatasetSummary {
   companies: number;
   /** 有報（EDINET）の値がある会社数 */
   withEdinet: number;
-  /** 月平均残業時間が null でない会社数 */
-  withOvertime: number;
+  /** 男性育休取得率が null でない会社数 */
+  withParentalLeave: number;
   /** 公表事案の総数 */
   violations: number;
 }
 
 export function summarizeDataset(d: Pick<Dataset, "companies">): DatasetSummary {
   let withEdinet = 0;
-  let withOvertime = 0;
+  let withParentalLeave = 0;
   let violations = 0;
   for (const c of d.companies) {
     if (c.sources.edinet) withEdinet++;
-    if (c.overtimeHoursPerMonth !== null) withOvertime++;
+    if (c.maleParentalLeaveRate !== null) withParentalLeave++;
     violations += c.violations.length;
   }
-  return { companies: d.companies.length, withEdinet, withOvertime, violations };
+  return { companies: d.companies.length, withEdinet, withParentalLeave, violations };
 }
 
 /** 新しい会社数が前回の80%未満（または0社）なら NG */
@@ -62,7 +62,7 @@ export function checkAgainstPrevious(previous: DatasetSummary | null, next: Data
         : { ok: true };
     checks.push(
       drop("有価証券報告書の値がある会社数", previous.withEdinet, next.withEdinet),
-      drop("残業時間がある会社数", previous.withOvertime, next.withOvertime),
+      drop("男性育休取得率がある会社数", previous.withParentalLeave, next.withParentalLeave),
       drop("公表事案の総数", previous.violations, next.violations),
     );
   }

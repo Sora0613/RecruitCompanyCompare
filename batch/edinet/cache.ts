@@ -4,7 +4,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import type { EdinetFacts } from "./xbrlCsv";
 
-export const FACTS_CACHE_VERSION = 2;
+export const FACTS_CACHE_VERSION = 3; // 3: 連結従業員数・男性育休取得率を追加
 const DOC_ID = /^[A-Za-z0-9]+$/;
 
 function isNumOrNull(v: unknown): boolean {
@@ -16,6 +16,8 @@ function isFacts(v: unknown): v is EdinetFacts {
   const f = v as Record<string, unknown>;
   return (
     isNumOrNull(f.employees) &&
+    isNumOrNull(f.consolidatedEmployees) &&
+    isNumOrNull(f.maleParentalLeaveRate) &&
     isNumOrNull(f.averageAge) &&
     isNumOrNull(f.averageTenureYears) &&
     isNumOrNull(f.averageAnnualSalaryYen) &&

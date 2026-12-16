@@ -45,14 +45,13 @@ export function buildDataset(input: BuildInput): Dataset {
       industry: e.industry,
       prefecture: prefectures.get(e.edinetCode) ?? null,
       employees: f?.employees ?? null,
+      consolidatedEmployees: f?.consolidatedEmployees ?? null,
       averageAge: f?.averageAge ?? null,
       averageTenureYears: f?.averageTenureYears ?? null,
       averageAnnualSalaryYen: f?.averageAnnualSalaryYen ?? null,
       netIncomeHistory: f?.netIncomeHistory ?? [],
       goingConcernNote: f?.goingConcernNote ?? null,
-      overtimeHoursPerMonth: gb?.overtimeHoursPerMonth ?? null,
-      // gBizINFO の職場情報に有給休暇取得率の項目はない（gbiz.ts 参照）
-      paidLeaveRate: null,
+      maleParentalLeaveRate: f?.maleParentalLeaveRate ?? null,
       violations: violations.get(e.edinetCode) ?? [],
       sources: {
         ...(ed && ed.periodEnd ? { edinet: { docId: ed.docId, periodEnd: ed.periodEnd } } : {}),

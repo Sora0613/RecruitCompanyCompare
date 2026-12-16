@@ -90,6 +90,75 @@ describe("extractFacts", () => {
     expect(extractFacts(toCsv(rows)).employees).toBe(1234);
   });
 
+  describe("連結従業員数", () => {
+    it("連結（メンバーなし）と単体（NonConsolidatedMember）が両方あれば、メンバーなしを連結として取る", () => {
+      const f = extractFacts(toCsv(consolidatedRows));
+      expect(f.consolidatedEmployees).toBe(3716);
+      expect(f.employees).toBe(2477);
+    });
+    it("連結を作成しない会社（単体のみ）は null、セグメント別の値は連結扱いにしない", () => {
+      const rows = [row(`${P}NumberOfEmployees`, "CurrentYearInstant", "120")];
+      expect(extractFacts(toCsv(rows)).consolidatedEmployees).toBeNull();
+      const seg = [
+        row(`${P}NumberOfEmployees`, "CurrentYearInstant_NonConsolidatedMember", "2477"),
+        row(`${P}NumberOfEmployees`, "CurrentYearInstant_SomeSegmentMember", "1211"),
+      ];
+      expect(extractFacts(toCsv(seg)).consolidatedEmployees).toBeNull();
+    });
+    it("連結の値が数値でなければ null", () => {
+      const rows = [row(`${P}NumberOfEmployees`, "CurrentYearInstant", "-"), row(`${P}NumberOfEmployees`, "CurrentYearInstant_NonConsolidatedMember", "10")];
+      expect(extractFacts(toCsv(rows)).consolidatedEmployees).toBeNull();
+    });
+  });
+
+  describe("男性労働者の育児休業取得率（提出会社の指標、0〜100の%）", () => {
+    const ACT = "CalculatedBasedOnProvisionsOfActOnPromotionOfWomensActiveEngagementInProfessionalLife";
+    const ART1 = "CalculatedBasedOnProvisionsOfArticle714Item1OfOrdinanceForEnforcementOfActOnChildcareLeaveCaregiverLeaveAndOtherMeasuresForTheWelfareOfWorkersCaringForChildrenOrOtherFamilyMembers";
+    const ART2 = "CalculatedBasedOnProvisionsOfArticle714Item2OfOrdinanceForEnforcementOfActOnChildcareLeaveCaregiverLeaveAndOtherMeasuresForTheWelfareOfWorkersCaringForChildrenOrOtherFamilyMembers";
+    const TAIL = "RatioOfMaleEmployeesTakingChildcareLeaveMetricsOfReportingCompany";
+    const C = "CurrentYearInstant_NonConsolidatedMember";
+    const el = (who: string, method: string) => `${P}${who}${method}${TAIL}`;
+    const rate = (rows: string[][]) => extractFacts(toCsv([row(`${P}NumberOfEmployees`, C, "10"), ...rows])).maleParentalLeaveRate;
+
+    it("比率（0.888）を%（88.8）に直す", () => {
+      expect(rate([row(el("AllEmployees", ART1), C, "0.888")])).toBe(88.8);
+    });
+    it("100%超の値も切らない", () => {
+      expect(rate([row(el("AllEmployees", ACT), C, "1.25")])).toBe(125);
+    });
+    it("0%は 0（null ではない）", () => {
+      expect(rate([row(el("AllEmployees", ACT), C, "0")])).toBe(0);
+    });
+    it("算出方法の優先順位：女性活躍推進法 > 育介法1号 > 育介法2号", () => {
+      const all = [row(el("AllEmployees", ART2), C, "0.2"), row(el("AllEmployees", ART1), C, "0.3"), row(el("AllEmployees", ACT), C, "0.4")];
+      expect(rate(all)).toBe(40);
+      expect(rate(all.slice(0, 2))).toBe(30);
+      expect(rate(all.slice(0, 1))).toBe(20);
+    });
+    it("全労働者を優先し、なければ正規雇用（算出方法より労働者区分を先に見る）", () => {
+      const rows = [row(el("RegularEmployees", ACT), C, "0.5"), row(el("AllEmployees", ART2), C, "0.1")];
+      expect(rate(rows)).toBe(10);
+      expect(rate(rows.slice(0, 1))).toBe(50);
+    });
+    it("非正規雇用・連結子会社の指標・セグメント等のコンテキストは使わない", () => {
+      const rows = [
+        row(el("NonRegularEmployees", ACT), C, "0.9"),
+        row(`${P}AllEmployeesRatioOfMaleEmployeesTakingChildcareLeaveMetricsOfConsolidatedSubsidiaries`, "CurrentYearInstant_Row1Member", "0.7"),
+        row(el("AllEmployees", ACT), "CurrentYearInstant_Row1Member", "0.6"),
+        row(el("AllEmployees", ACT), "Prior1YearInstant_NonConsolidatedMember", "0.3"),
+      ];
+      expect(rate(rows)).toBeNull();
+    });
+    it("連結を作らない会社のメンバーなしコンテキストも読む／無ければ null／数値でなければ null", () => {
+      expect(rate([row(el("AllEmployees", ACT), "CurrentYearInstant", "0.25")])).toBe(25);
+      expect(rate([])).toBeNull();
+      expect(rate([row(el("AllEmployees", ACT), C, "-")])).toBeNull();
+    });
+    it("優先側が空値なら次の候補を使う", () => {
+      expect(rate([row(el("AllEmployees", ACT), C, ""), row(el("AllEmployees", ART1), C, "0.3")])).toBe(30);
+    });
+  });
+
   describe("平均年齢・平均勤続の月数", () => {
     const AGE = "AverageAgeYearsInformationAboutReportingCompanyInformationAboutEmployees";
     const AGE_M = "AverageAgeMonthsInformationAboutReportingCompanyInformationAboutEmployees";

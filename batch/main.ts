@@ -13,7 +13,7 @@ import { collectFacts, collectReportRefs } from "./edinet/collect";
 import { fetchCodeList, type CodeListEntry } from "./edinet/codelist";
 import type { EdinetFacts } from "./edinet/xbrlCsv";
 import { errorMessage } from "./errors";
-import { fetchGbizWorkplace, type GbizResult } from "./gbiz";
+import { fetchGbizLocation, type GbizResult } from "./gbiz";
 import { checkAgainstPrevious, summarizeDataset, type DatasetSummary } from "./guard";
 import { createHttpClient, HttpError, type HttpClient } from "./http";
 import { fetchMhlwData, type MhlwData } from "./mhlw/fetchPdf";
@@ -69,18 +69,18 @@ async function collectEdinet(http: HttpClient, apiKey: string, codelist: CodeLis
   }
 }
 
-/** gBizINFO: 法人番号ごとに職場情報・本社所在地を取得（トークン未設定なら空） */
+/** gBizINFO: 法人番号ごとに本社所在地（都道府県の補完用）を取得（トークン未設定なら空） */
 async function collectGbiz(http: HttpClient, token: string | undefined, codelist: CodeListEntry[]): Promise<Map<string, GbizResult>> {
   const gbiz = new Map<string, GbizResult>();
   if (!token) {
-    log("GBIZINFO_API_TOKEN が未設定のため gBizINFO（残業時間・都道府県の補完）をスキップします");
+    log("GBIZINFO_API_TOKEN が未設定のため gBizINFO（都道府県の補完）をスキップします");
     return gbiz;
   }
   const entries = codelist.filter((e) => e.corporateNumber);
   let done = 0;
   await mapPool(entries, CONCURRENCY_PER_HOST, async (e) => {
     try {
-      gbiz.set(e.edinetCode, await fetchGbizWorkplace(http, token, e.corporateNumber!));
+      gbiz.set(e.edinetCode, await fetchGbizLocation(http, token, e.corporateNumber!));
     } catch (err) {
       if (err instanceof HttpError && (err.status === 401 || err.status === 403)) fail("gBizINFO のトークンが無効です（GBIZINFO_API_TOKEN を確認）");
       log(`gBizINFO ${e.edinetCode} の取得に失敗: ${errorMessage(err)}`);
