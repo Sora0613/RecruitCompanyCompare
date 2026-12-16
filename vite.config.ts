@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import type { Plugin } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 /** 開発サーバーは React Refresh のインラインスクリプトを使うため、CSP は本番ビルドにだけ効かせる */
 const devWithoutCsp = (): Plugin => ({
@@ -11,12 +13,31 @@ const devWithoutCsp = (): Plugin => ({
   transformIndexHtml: (html) => html.replace(/<meta\s+http-equiv="Content-Security-Policy"[^>]*>/, ""),
 });
 
+/**
+ * 開発サーバー専用：環境変数 DATA_FILE を指定すると、/data/companies.json の代わりにそのファイルを返す。
+ * 例：DATA_FILE=batch/.cache/companies.preview.json npm run dev（本番ビルドには影響しない）
+ */
+const devDataFile = (): Plugin => ({
+  name: "dev-data-file",
+  apply: "serve",
+  configureServer(server) {
+    const file = process.env.DATA_FILE;
+    if (!file) return;
+    server.middlewares.use((req, res, next) => {
+      if (!req.url?.split("?")[0]?.endsWith("/data/companies.json")) return next();
+      res.setHeader("Content-Type", "application/json; charset=utf-8");
+      res.end(readFileSync(resolve(file)));
+    });
+  },
+});
+
 export default defineConfig({
   // GitHub Pages のリポジトリ名配下で配信するため相対パスにする
   base: "./",
   plugins: [
     react(),
     devWithoutCsp(),
+    devDataFile(),
     VitePWA({
       registerType: "autoUpdate",
       // CSP（script-src 'self'）に合わせ、登録スクリプトをインラインにしない

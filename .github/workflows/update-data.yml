@@ -5,6 +5,10 @@ on:
     # 毎週月曜 03:00 JST（日曜 18:00 UTC）
     - cron: "0 18 * * 0"
   workflow_dispatch:
+  # main への push（PR マージ）時、配信データが仮データ（isMock）または7日以上古いときだけ収集する。
+  # これにより初回デプロイ直後から本番データが入る。データのコミットは GITHUB_TOKEN で行うため、この push では再起動しない
+  push:
+    branches: [main]
 
 # 既定は最小権限。ジョブごとに必要な権限だけ付ける
 permissions:
@@ -15,8 +19,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # push 時だけ：収集が必要か判定する（schedule / 手動実行では常に収集）
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      needed: ${{ steps.decide.outputs.needed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: decide
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != "push" ]; then echo "needed=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          node -e '
+            const d = JSON.parse(require("fs").readFileSync("public/data/companies.json", "utf8"));
+            const ageDays = (Date.now() - Date.parse(d.generatedAt)) / 86400000;
+            const needed = d.isMock === true || !(ageDays < 7);
+            console.log(`isMock=${d.isMock} ageDays=${ageDays.toFixed(1)} needed=${needed}`);
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, `needed=${needed}\n`);
+          '
+
   # データ収集：シークレットを使うが、書き込み権限（contents: write）は持たない
   collect:
+    needs: check
+    if: needs.check.outputs.needed == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 240
     permissions:
