@@ -4,7 +4,7 @@ import { DEFAULT_SETTINGS } from "./index";
 import { makeCompany } from "./test-helpers";
 import type { Company, UserSettings } from "./types";
 
-/** 業種 A に 10社。給与 400..850万(50万刻み)、勤続 1..10年、残業 5..50h、有給 10..100% */
+/** 業種 A に 10社。給与 400..850万(50万刻み)、勤続 1..10年、男性育休 10..100% */
 function industryA(): Company[] {
   return Array.from({ length: 10 }, (_, i) =>
     makeCompany({
@@ -12,8 +12,7 @@ function industryA(): Company[] {
       industry: "A",
       averageAnnualSalaryYen: (400 + i * 50) * 10000,
       averageTenureYears: i + 1,
-      overtimeHoursPerMonth: (i + 1) * 5,
-      paidLeaveRate: (i + 1) * 10,
+      maleParentalLeaveRate: (i + 1) * 10,
       employees: 500,
       averageAge: 40,
       netIncomeHistory: [1, 1, 1],
@@ -21,7 +20,7 @@ function industryA(): Company[] {
   );
 }
 const strictness = (s: "loose" | "normal" | "strict"): UserSettings => ({
-  strictness: { salary: s, holiday: s, tenure: s },
+  strictness: { salary: s, workstyle: s },
 });
 const crit = (j: ReturnType<typeof judgeCompany>, key: string) => j.criteria.find((c) => c.key === key)!;
 
@@ -45,43 +44,55 @@ describe("基準値と pass/fail 境界", () => {
     expect(crit(judgeCompany(c, loose), "salary").thresholdText).toBe("基準 580万円以上");
     expect(crit(judgeCompany(c, strict), "salary").thresholdText).toBe("基準 670万円以上");
   });
-  it("残業は低いほど良い。strict は 40% 以下", () => {
-    // 残業 5..50: 40% → rank 3.6 → 20+.6*5 = 23
-    const strict = createJudgeContext(companies, strictness("strict"));
-    const ok = makeCompany({ overtimeHoursPerMonth: 23, paidLeaveRate: 100 });
-    const ng = makeCompany({ overtimeHoursPerMonth: 23.1, paidLeaveRate: 100 });
-    expect(crit(judgeCompany(ok, strict), "holiday").status).toBe("pass");
-    expect(crit(judgeCompany(ng, strict), "holiday").status).toBe("fail");
+  it("働きやすさ: 勤続も育休も基準以上なら pass", () => {
+    const ctx = createJudgeContext(companies, DEFAULT_SETTINGS); // 勤続中央値5.5 / 育休中央値55
+    const c = makeCompany({ averageTenureYears: 5.5, maleParentalLeaveRate: 55 });
+    expect(crit(judgeCompany(c, ctx), "workstyle").status).toBe("pass");
   });
-  it("休み: 残業は良くても有給が基準未満なら fail", () => {
+  it("働きやすさ: 勤続が良くても育休が基準未満なら fail", () => {
     const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
-    const c = makeCompany({ overtimeHoursPerMonth: 1, paidLeaveRate: 1 });
-    expect(crit(judgeCompany(c, ctx), "holiday").status).toBe("fail");
+    const c = makeCompany({ averageTenureYears: 10, maleParentalLeaveRate: 54.9 });
+    expect(crit(judgeCompany(c, ctx), "workstyle").status).toBe("fail");
   });
-  it("休み: 片方だけ値があればその片方で判定", () => {
+  it("働きやすさ: 育休が良くても勤続が基準未満なら fail", () => {
     const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
-    const a = makeCompany({ overtimeHoursPerMonth: 1 });
-    const b = makeCompany({ paidLeaveRate: 1 });
-    expect(crit(judgeCompany(a, ctx), "holiday").status).toBe("pass");
-    expect(crit(judgeCompany(b, ctx), "holiday").status).toBe("fail");
+    const c = makeCompany({ averageTenureYears: 5.4, maleParentalLeaveRate: 100 });
+    expect(crit(judgeCompany(c, ctx), "workstyle").status).toBe("fail");
   });
-  it("休み: 両方 null は nodata / valueText はデータなし", () => {
+  it("働きやすさ: 育休が null なら勤続だけで判定（落とさない）", () => {
     const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
-    const r = crit(judgeCompany(makeCompany(), ctx), "holiday");
+    expect(crit(judgeCompany(makeCompany({ averageTenureYears: 5.5 }), ctx), "workstyle").status).toBe("pass");
+    expect(crit(judgeCompany(makeCompany({ averageTenureYears: 5.4 }), ctx), "workstyle").status).toBe("fail");
+  });
+  it("働きやすさ: 勤続が null なら育休があっても nodata", () => {
+    const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
+    const r = crit(judgeCompany(makeCompany({ maleParentalLeaveRate: 100 }), ctx), "workstyle");
+    expect(r.status).toBe("nodata");
+  });
+  it("働きやすさ: 両方 null は nodata / valueText はデータなし", () => {
+    const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
+    const r = crit(judgeCompany(makeCompany(), ctx), "workstyle");
     expect(r.status).toBe("nodata");
     expect(r.valueText).toBe("データなし");
   });
-  it("勤続: 基準ちょうどは pass", () => {
-    const ctx = createJudgeContext(companies, DEFAULT_SETTINGS); // 中央値 5.5
-    expect(crit(judgeCompany(makeCompany({ averageTenureYears: 5.5 }), ctx), "tenure").status).toBe("pass");
-    expect(crit(judgeCompany(makeCompany({ averageTenureYears: 5.4 }), ctx), "tenure").status).toBe("fail");
+  it("働きやすさ: 厳しさ strict で育休基準は 60%（64%）", () => {
+    const strict = createJudgeContext(companies, strictness("strict")); // 勤続 6.4 / 育休 64
+    const c = makeCompany({ averageTenureYears: 10, maleParentalLeaveRate: 64 });
+    expect(crit(judgeCompany(c, strict), "workstyle").status).toBe("pass");
+    expect(crit(judgeCompany({ ...c, maleParentalLeaveRate: 63.9 }, strict), "workstyle").status).toBe("fail");
+  });
+  it("働きやすさ: 全社の育休が null なら育休基準なし（勤続だけで判定）", () => {
+    const cs = companies.map((c) => ({ ...c, maleParentalLeaveRate: null }));
+    const ctx = createJudgeContext(cs, DEFAULT_SETTINGS);
+    const r = crit(judgeCompany(makeCompany({ averageTenureYears: 6, maleParentalLeaveRate: 0 }), ctx), "workstyle");
+    expect(r.status).toBe("pass");
   });
   it("値が null の項目は nodata", () => {
     const ctx = createJudgeContext(companies, DEFAULT_SETTINGS);
     const j = judgeCompany(makeCompany(), ctx);
     expect(crit(j, "salary").status).toBe("nodata");
     expect(crit(j, "salary").valueText).toBe("データなし");
-    expect(crit(j, "tenure").status).toBe("nodata");
+    expect(crit(j, "workstyle").status).toBe("nodata");
   });
   it("全社 null の項目は基準なし → nodata（落ちない）", () => {
     const ctx = createJudgeContext([makeCompany(), makeCompany()], DEFAULT_SETTINGS);
@@ -91,7 +102,7 @@ describe("基準値と pass/fail 境界", () => {
   });
   it("空の会社配列でも落ちない", () => {
     const ctx = createJudgeContext([], DEFAULT_SETTINGS);
-    expect(judgeCompany(makeCompany(), ctx).totalCount).toBe(5);
+    expect(judgeCompany(makeCompany(), ctx).totalCount).toBe(4);
   });
 });
 
@@ -102,19 +113,15 @@ describe("表示テキスト", () => {
     expect(r.valueText).toBe("平均年収 720万円");
     expect(crit(judgeCompany(makeCompany({ averageAnnualSalaryYen: 7_205_000 }), ctx), "salary").valueText).toBe("平均年収 721万円");
   });
-  it("勤続は小数1桁の年", () => {
-    const r = crit(judgeCompany(makeCompany({ averageTenureYears: 14.23 }), ctx), "tenure");
+  it("働きやすさは勤続と育休を1文に", () => {
+    const r = crit(judgeCompany(makeCompany({ averageTenureYears: 14.23, maleParentalLeaveRate: 65 }), ctx), "workstyle");
+    expect(r.valueText).toBe("平均勤続年数 14.2年・男性育休取得率 65%");
+    expect(r.thresholdText).toBe("基準 平均勤続年数 5.5年以上・男性育休取得率 55%以上");
+  });
+  it("育休が null なら勤続のみ表示（基準も勤続のみ）", () => {
+    const r = crit(judgeCompany(makeCompany({ averageTenureYears: 14.23 }), ctx), "workstyle");
     expect(r.valueText).toBe("平均勤続年数 14.2年");
-    expect(r.thresholdText).toBe("基準 5.5年以上");
-  });
-  it("休みは残業と有給を1文に", () => {
-    const r = crit(judgeCompany(makeCompany({ overtimeHoursPerMonth: 12, paidLeaveRate: 70 }), ctx), "holiday");
-    expect(r.valueText).toBe("残業 月12時間・有給取得率 70%");
-    expect(r.thresholdText).toBe("基準 残業 月28時間以下・有給取得率 55%以上");
-  });
-  it("休みは片方のみでもその片方だけ表示", () => {
-    const r = crit(judgeCompany(makeCompany({ overtimeHoursPerMonth: 12 }), ctx), "holiday");
-    expect(r.valueText).toBe("残業 月12時間");
+    expect(r.thresholdText).toBe("基準 平均勤続年数 5.5年以上");
   });
   it("法令違反の表示", () => {
     const none = crit(judgeCompany(makeCompany(), ctx), "violation");
@@ -126,9 +133,9 @@ describe("表示テキスト", () => {
     expect(some.valueText).toBe("公表事案 2件");
     expect(some.industryTopPercent).toBeNull();
   });
-  it("criteria は5項目・順序固定", () => {
+  it("criteria は4項目・順序固定", () => {
     expect(judgeCompany(makeCompany(), ctx).criteria.map((c) => c.key)).toEqual([
-      "salary", "holiday", "stability", "tenure", "violation",
+      "salary", "stability", "workstyle", "violation",
     ]);
   });
 });
@@ -167,13 +174,12 @@ describe("安定（純利益）", () => {
 
 describe("RedFlag と Verdict", () => {
   const ctx = createJudgeContext(industryA(), DEFAULT_SETTINGS);
-  /** 5項目すべて pass になる会社 */
+  /** 4項目すべて pass になる会社 */
   const good = () =>
     makeCompany({
       averageAnnualSalaryYen: 9_000_000,
       averageTenureYears: 10,
-      overtimeHoursPerMonth: 1,
-      paidLeaveRate: 100,
+      maleParentalLeaveRate: 100,
       employees: 500,
       averageAge: 40,
       netIncomeHistory: [1, 1, 1],
@@ -181,7 +187,7 @@ describe("RedFlag と Verdict", () => {
   it("すべて pass で ok", () => {
     const j = judgeCompany(good(), ctx);
     expect(j.verdict).toBe("ok");
-    expect(j.passedCount).toBe(5);
+    expect(j.passedCount).toBe(4);
     expect(j.redFlags).toEqual([]);
   });
   it("nodata があれば conditional", () => {
@@ -200,6 +206,12 @@ describe("RedFlag と Verdict", () => {
   it("GC注記 false/null はフラグなし", () => {
     expect(judgeCompany({ ...good(), goingConcernNote: false }, ctx).redFlags).toEqual([]);
     expect(judgeCompany({ ...good(), goingConcernNote: null }, ctx).redFlags).toEqual([]);
+  });
+  it("連結従業員数があればそちらで tooSmall を判定（持株会社対策）", () => {
+    expect(judgeCompany({ ...good(), employees: 10, consolidatedEmployees: 5000 }, ctx).redFlags).toEqual([]);
+    expect(judgeCompany({ ...good(), employees: 5000, consolidatedEmployees: 99 }, ctx).redFlags).toEqual(["tooSmall"]);
+    expect(judgeCompany({ ...good(), employees: 99, consolidatedEmployees: null }, ctx).redFlags).toEqual(["tooSmall"]);
+    expect(judgeCompany({ ...good(), employees: null, consolidatedEmployees: 50 }, ctx).redFlags).toEqual(["tooSmall"]);
   });
   it("従業員99人は tooSmall、100人は対象外、null も対象外", () => {
     expect(judgeCompany({ ...good(), employees: 99 }, ctx).redFlags).toEqual(["tooSmall"]);
@@ -238,18 +250,12 @@ describe("業種内順位とスコア", () => {
     const bottom = judgeCompany(makeCompany({ industry: "A", averageAnnualSalaryYen: 1 }), ctx);
     expect(crit(bottom, "salary").industryTopPercent).toBe(100);
   });
-  it("残業は向きを反転（少ないほど上位）", () => {
+  it("働きやすさの順位は勤続年数の順位（育休は含めない）", () => {
     const ctx = createJudgeContext(industryA(), DEFAULT_SETTINGS);
-    const j = judgeCompany(makeCompany({ industry: "A", overtimeHoursPerMonth: 5 }), ctx);
-    expect(crit(j, "holiday").industryTopPercent).toBe(10);
-    const k = judgeCompany(makeCompany({ industry: "A", overtimeHoursPerMonth: 100 }), ctx);
-    expect(crit(k, "holiday").industryTopPercent).toBe(100);
-  });
-  it("休みは残業・有給の順位の平均", () => {
-    const ctx = createJudgeContext(industryA(), DEFAULT_SETTINGS);
-    // 残業5 → 10%、有給10 → 100% → 平均 55%
-    const j = judgeCompany(makeCompany({ industry: "A", overtimeHoursPerMonth: 5, paidLeaveRate: 10 }), ctx);
-    expect(crit(j, "holiday").industryTopPercent).toBe(55);
+    const j = judgeCompany(makeCompany({ industry: "A", averageTenureYears: 10, maleParentalLeaveRate: 10 }), ctx);
+    expect(crit(j, "workstyle").industryTopPercent).toBe(10);
+    const k = judgeCompany(makeCompany({ industry: "A", averageTenureYears: 0.5 }), ctx);
+    expect(crit(k, "workstyle").industryTopPercent).toBe(100);
   });
   it("同値は同順位（厳密に良い会社の数 + 1）", () => {
     const cs = Array.from({ length: 5 }, (_, i) =>
@@ -291,15 +297,14 @@ describe("業種内順位とスコア", () => {
       industry: "A",
       averageAnnualSalaryYen: 8_500_000, // 上位10% → 良さ90
       averageTenureYears: 10, // 上位10% → 90
-      overtimeHoursPerMonth: 5, // 10%
-      paidLeaveRate: 100, // 10% → holiday 10% → 90
+      maleParentalLeaveRate: 100,
       employees: 500,
       averageAge: 40,
       netIncomeHistory: [1, 1, 1],
     });
     const j = judgeCompany(c, ctx);
     expect(j.verdict).toBe("ok");
-    expect(j.score).toBeCloseTo(5000 + 90);
+    expect(j.score).toBeCloseTo(4000 + 90);
   });
   it("順位が一つもなければ良さ平均は 0", () => {
     const ctx = createJudgeContext(industryA(), DEFAULT_SETTINGS);
@@ -324,8 +329,6 @@ describe("業種内順位（二分探索）が全探索と一致する", () => {
         industry: i % 3 === 0 ? "X" : "Y",
         averageAnnualSalaryYen: rnd() < 0.1 ? null : Math.floor(rnd() * 6) * 1_000_000,
         averageTenureYears: Math.floor(rnd() * 5),
-        overtimeHoursPerMonth: rnd() < 0.2 ? null : Math.floor(rnd() * 5) * 10,
-        paidLeaveRate: rnd() < 0.5 ? null : Math.floor(rnd() * 5) * 20,
       }),
     );
     const ctx = createJudgeContext(cs, DEFAULT_SETTINGS);
@@ -342,17 +345,12 @@ describe("業種内順位（二分探索）が全探索と一致する", () => {
       const r = ref(c, (x) => x.averageAnnualSalaryYen, false);
       expect(crit(j, "salary").industryTopPercent).toBe(r === null ? null : Math.round(r));
       const r2 = ref(c, (x) => x.averageTenureYears, false);
-      expect(crit(j, "tenure").industryTopPercent).toBe(r2 === null ? null : Math.round(r2));
-      const ot = ref(c, (x) => x.overtimeHoursPerMonth, true);
-      const pl = ref(c, (x) => x.paidLeaveRate, false);
-      const tops = [ot, pl].filter((x): x is number => x !== null);
-      const h = tops.length ? tops.reduce((a, b) => a + b, 0) / tops.length : null;
-      expect(crit(j, "holiday").industryTopPercent).toBe(h === null ? null : Math.round(h));
+      expect(crit(j, "workstyle").industryTopPercent).toBe(r2 === null ? null : Math.round(r2));
     }
   });
   it("totalCount は criteria.length", () => {
     const j = judgeCompany(makeCompany(), createJudgeContext([], DEFAULT_SETTINGS));
     expect(j.totalCount).toBe(j.criteria.length);
-    expect(j.totalCount).toBe(5);
+    expect(j.totalCount).toBe(4);
   });
 });

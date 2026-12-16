@@ -5,7 +5,6 @@ import {
   LOSS_PERIODS_LIMIT,
   PERCENT_MAX,
   PERCENTILE_HIGHER_IS_BETTER,
-  PERCENTILE_LOWER_IS_BETTER,
   SCORE_CAUTION_PENALTY,
   SCORE_PER_PASSED,
   STABILITY_MIN_DATA_PERIODS,
@@ -27,33 +26,23 @@ import type {
   Verdict,
 } from "./types";
 
-type Metric = "salary" | "tenure" | "overtime" | "paidLeave";
+type Metric = "salary" | "tenure" | "maleLeave";
 
 const NO_DATA = "データなし";
 
-const METRICS: readonly Metric[] = ["salary", "tenure", "overtime", "paidLeave"];
+const METRICS: readonly Metric[] = ["salary", "tenure", "maleLeave"];
 
 const METRIC_VALUE: Record<Metric, (c: Company) => number | null> = {
   salary: (c) => c.averageAnnualSalaryYen,
   tenure: (c) => c.averageTenureYears,
-  overtime: (c) => c.overtimeHoursPerMonth,
-  paidLeave: (c) => c.paidLeaveRate,
-};
-
-/** 低いほど良い指標 */
-const LOWER_IS_BETTER: Record<Metric, boolean> = {
-  salary: false,
-  tenure: false,
-  overtime: true,
-  paidLeave: false,
+  maleLeave: (c) => c.maleParentalLeaveRate,
 };
 
 /** 指標 → 厳しさ設定の項目 */
 const METRIC_STRICTNESS_KEY: Record<Metric, AdjustableKey> = {
   salary: "salary",
-  tenure: "tenure",
-  overtime: "holiday",
-  paidLeave: "holiday",
+  tenure: "workstyle",
+  maleLeave: "workstyle",
 };
 
 type MetricRecord<T> = Record<Metric, T>;
@@ -70,8 +59,7 @@ export interface JudgeContext {
 const emptyValues = (): MetricRecord<number[]> => ({
   salary: [],
   tenure: [],
-  overtime: [],
-  paidLeave: [],
+  maleLeave: [],
 });
 
 export function createJudgeContext(companies: Company[], settings: UserSettings): JudgeContext {
@@ -95,31 +83,17 @@ export function createJudgeContext(companies: Company[], settings: UserSettings)
     for (const m of METRICS) iv[m].sort((a, b) => a - b);
   }
   const threshold = (m: Metric): number | null => {
-    const table = LOWER_IS_BETTER[m] ? PERCENTILE_LOWER_IS_BETTER : PERCENTILE_HIGHER_IS_BETTER;
     const level: Strictness = settings.strictness[METRIC_STRICTNESS_KEY[m]];
-    return percentile(all[m], table[level]);
+    return percentile(all[m], PERCENTILE_HIGHER_IS_BETTER[level]);
   };
   return {
     thresholds: {
       salary: threshold("salary"),
       tenure: threshold("tenure"),
-      overtime: threshold("overtime"),
-      paidLeave: threshold("paidLeave"),
+      maleLeave: threshold("maleLeave"),
     },
     industryValues,
   };
-}
-
-/** 昇順配列で v より小さい要素の数 */
-function countLess(sorted: readonly number[], v: number): number {
-  let lo = 0;
-  let hi = sorted.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >>> 1;
-    if (sorted[mid]! < v) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo;
 }
 
 /** 昇順配列で v より大きい要素の数 */
@@ -140,7 +114,7 @@ function topPercent(c: Company, m: Metric, ctx: JudgeContext): number | null {
   if (v === null) return null;
   const values = ctx.industryValues.get(c.industry)?.[m];
   if (!values || values.length < INDUSTRY_MIN_COMPANIES) return null;
-  const better = LOWER_IS_BETTER[m] ? countLess(values, v) : countGreater(values, v);
+  const better = countGreater(values, v);
   return Math.min(PERCENT_MAX, ((better + 1) / values.length) * PERCENT_MAX);
 }
 
@@ -148,13 +122,7 @@ function avg(xs: number[]): number | null {
   return xs.length === 0 ? null : xs.reduce((a, b) => a + b, 0) / xs.length;
 }
 
-/** 休みの業種内順位 = 残業・有給のうち値のあるものの平均。結果表示とスコアで共通 */
-function holidayTopPercent(tops: TopPercents): number | null {
-  return avg([tops.overtime, tops.paidLeave].filter((x): x is number => x !== null));
-}
-
 const man = (yen: number): string => `${Math.round(yen / YEN_PER_MAN)}万円`;
-const hours = (h: number): string => `月${Math.round(h)}時間`;
 const years = (y: number): string => `${y.toFixed(1)}年`;
 const pct = (p: number): string => `${Math.round(p)}%`;
 
@@ -187,26 +155,36 @@ function higherIsBetterResult(
   };
 }
 
-function holidayResult(c: Company, ctx: JudgeContext, tops: TopPercents): CriterionResult {
-  const ot = c.overtimeHoursPerMonth;
-  const pl = c.paidLeaveRate;
-  const otTh = ctx.thresholds.overtime;
-  const plTh = ctx.thresholds.paidLeave;
+/** 働きやすさ: 平均勤続年数 ≥ 基準 かつ（会社・基準ともに値があれば）男性育休取得率 ≥ 基準 */
+function workstyleResult(c: Company, ctx: JudgeContext, tops: TopPercents): CriterionResult {
+  const tenure = c.averageTenureYears;
+  const tenureTh = ctx.thresholds.tenure;
+  const leave = c.maleParentalLeaveRate;
+  const leaveTh = ctx.thresholds.maleLeave;
   const checks: boolean[] = [];
-  if (ot !== null && otTh !== null) checks.push(ot <= otTh);
-  if (pl !== null && plTh !== null) checks.push(pl >= plTh);
+  if (tenure !== null && tenureTh !== null) checks.push(tenure >= tenureTh);
+  // 育休は「取れていれば」加味する。データが無いことでは落とさない
+  if (tenure !== null && tenureTh !== null && leave !== null && leaveTh !== null) {
+    checks.push(leave >= leaveTh);
+  }
   const values: string[] = [];
-  if (ot !== null) values.push(`残業 ${hours(ot)}`);
-  if (pl !== null) values.push(`有給取得率 ${pct(pl)}`);
+  if (tenure !== null) {
+    values.push(`平均勤続年数 ${years(tenure)}`);
+    if (leave !== null) values.push(`男性育休取得率 ${pct(leave)}`);
+  }
   const ths: string[] = [];
-  if (otTh !== null) ths.push(`残業 ${hours(otTh)}以下`);
-  if (plTh !== null) ths.push(`有給取得率 ${pct(plTh)}以上`);
+  if (tenureTh !== null) {
+    ths.push(`平均勤続年数 ${years(tenureTh)}以上`);
+    if (leaveTh !== null && (leave !== null || tenure === null)) {
+      ths.push(`男性育休取得率 ${pct(leaveTh)}以上`);
+    }
+  }
   return {
-    key: "holiday",
+    key: "workstyle",
     status: checks.length === 0 ? "nodata" : statusOf(checks.every(Boolean)),
     valueText: values.length === 0 ? NO_DATA : values.join("・"),
     thresholdText: ths.length === 0 ? `基準 ${NO_DATA}` : `基準 ${ths.join("・")}`,
-    industryTopPercent: roundOrNull(holidayTopPercent(tops)),
+    industryTopPercent: roundOrNull(tops.tenure),
   };
 }
 
@@ -246,7 +224,8 @@ function detectRedFlags(c: Company): RedFlag[] {
   const flags: RedFlag[] = [];
   if (lossCount(c) >= LOSS_PERIODS_LIMIT) flags.push("consecutiveLosses");
   if (c.goingConcernNote === true) flags.push("goingConcern");
-  if (c.employees !== null && c.employees < TOO_SMALL_EMPLOYEES) flags.push("tooSmall");
+  const scale = c.consolidatedEmployees ?? c.employees;
+  if (scale !== null && scale < TOO_SMALL_EMPLOYEES) flags.push("tooSmall");
   if (
     c.averageAge !== null &&
     c.averageTenureYears !== null &&
@@ -273,14 +252,8 @@ const CRITERIA: readonly CriterionDef[] = [
       higherIsBetterResult("salary", "salary", "平均年収", man, c, ctx, tops),
     scoreTopPercent: (tops) => tops.salary,
   },
-  { key: "holiday", judge: holidayResult, scoreTopPercent: holidayTopPercent },
   { key: "stability", judge: (c) => stabilityResult(c) },
-  {
-    key: "tenure",
-    judge: (c, ctx, tops) =>
-      higherIsBetterResult("tenure", "tenure", "平均勤続年数", years, c, ctx, tops),
-    scoreTopPercent: (tops) => tops.tenure,
-  },
+  { key: "workstyle", judge: workstyleResult, scoreTopPercent: (tops) => tops.tenure },
   { key: "violation", judge: (c) => violationResult(c) },
 ];
 
@@ -289,8 +262,7 @@ export function judgeCompany(company: Company, ctx: JudgeContext): Judgment {
   const tops: TopPercents = {
     salary: topPercent(company, "salary", ctx),
     tenure: topPercent(company, "tenure", ctx),
-    overtime: topPercent(company, "overtime", ctx),
-    paidLeave: topPercent(company, "paidLeave", ctx),
+    maleLeave: topPercent(company, "maleLeave", ctx),
   };
   const criteria = CRITERIA.map((d) => d.judge(company, ctx, tops));
   const redFlags = detectRedFlags(company);
