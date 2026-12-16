@@ -146,7 +146,11 @@ async function main() {
   log(`会社 ${dataset.companies.length} 社 / 有報の値あり ${edinet.size} 社 / 公表事案あり ${matched} 社`);
 
   if (limit) {
-    log("BATCH_LIMIT 指定のため書き込みません（動作確認のみ）");
+    // 本番の companies.json は上書きせず、確認用に別ファイルへ書き出す（batch/.cache は git 管理外）
+    const previewPath = resolve("batch/.cache/companies.preview.json");
+    mkdirSync(dirname(previewPath), { recursive: true });
+    writeFileSync(previewPath, JSON.stringify(dataset, null, 2) + "\n");
+    log(`BATCH_LIMIT 指定のため本番データは更新しません。確認用に ${previewPath} へ書き出しました`);
     return;
   }
   guardAndWrite(dataset);

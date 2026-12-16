@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "batch": "tsx batch/main.ts",
-    "mock:data": "tsx batch/mock/generate-mock.ts"
+    "mock:data": "tsx batch/mock/generate-mock.ts",
+    "batch:local": "tsx --env-file=.env batch/main.ts"
   },
   "dependencies": {
     "lucide-react": "^1.93.0",
