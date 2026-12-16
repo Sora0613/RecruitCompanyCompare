@@ -21,7 +21,7 @@ function industryA(): Company[] {
   );
 }
 const strictness = (s: "loose" | "normal" | "strict"): UserSettings => ({
-  strictness: { salary: s, holiday: s, stability: s, tenure: s },
+  strictness: { salary: s, holiday: s, tenure: s },
 });
 const crit = (j: ReturnType<typeof judgeCompany>, key: string) => j.criteria.find((c) => c.key === key)!;
 
@@ -311,5 +311,48 @@ describe("業種内順位とスコア", () => {
     const j = judgeCompany(makeCompany({ industry: "ZZ", goingConcernNote: true }), ctx);
     expect(j.verdict).toBe("caution");
     expect(j.score).toBe(j.passedCount * 1000 - 100000);
+  });
+});
+
+describe("業種内順位（二分探索）が全探索と一致する", () => {
+  it("重複値・境界を含むランダムデータで同一", () => {
+    let seed = 1;
+    const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
+    const cs: Company[] = Array.from({ length: 60 }, (_, i) =>
+      makeCompany({
+        edinetCode: `R${i}`,
+        industry: i % 3 === 0 ? "X" : "Y",
+        averageAnnualSalaryYen: rnd() < 0.1 ? null : Math.floor(rnd() * 6) * 1_000_000,
+        averageTenureYears: Math.floor(rnd() * 5),
+        overtimeHoursPerMonth: rnd() < 0.2 ? null : Math.floor(rnd() * 5) * 10,
+        paidLeaveRate: rnd() < 0.5 ? null : Math.floor(rnd() * 5) * 20,
+      }),
+    );
+    const ctx = createJudgeContext(cs, DEFAULT_SETTINGS);
+    const ref = (c: Company, pick: (x: Company) => number | null, lower: boolean): number | null => {
+      const v = pick(c);
+      if (v === null) return null;
+      const vals = cs.filter((x) => x.industry === c.industry).map(pick).filter((x): x is number => x !== null);
+      if (vals.length < 5) return null;
+      const better = vals.filter((x) => (lower ? x < v : x > v)).length;
+      return Math.min(100, ((better + 1) / vals.length) * 100);
+    };
+    for (const c of cs) {
+      const j = judgeCompany(c, ctx);
+      const r = ref(c, (x) => x.averageAnnualSalaryYen, false);
+      expect(crit(j, "salary").industryTopPercent).toBe(r === null ? null : Math.round(r));
+      const r2 = ref(c, (x) => x.averageTenureYears, false);
+      expect(crit(j, "tenure").industryTopPercent).toBe(r2 === null ? null : Math.round(r2));
+      const ot = ref(c, (x) => x.overtimeHoursPerMonth, true);
+      const pl = ref(c, (x) => x.paidLeaveRate, false);
+      const tops = [ot, pl].filter((x): x is number => x !== null);
+      const h = tops.length ? tops.reduce((a, b) => a + b, 0) / tops.length : null;
+      expect(crit(j, "holiday").industryTopPercent).toBe(h === null ? null : Math.round(h));
+    }
+  });
+  it("totalCount は criteria.length", () => {
+    const j = judgeCompany(makeCompany(), createJudgeContext([], DEFAULT_SETTINGS));
+    expect(j.totalCount).toBe(j.criteria.length);
+    expect(j.totalCount).toBe(5);
   });
 });

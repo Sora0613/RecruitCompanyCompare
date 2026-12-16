@@ -1,4 +1,4 @@
-import type { Strictness } from "./types";
+import type { AdjustableKey, Strictness, UserSettings } from "./types";
 
 /** 判定ロジックの数値はすべてここに集約する（docs/SPEC.md「判定ルール」参照） */
 
@@ -36,8 +36,15 @@ export const INDUSTRY_MIN_COMPANIES = 5;
 export const SCORE_PER_PASSED = 1000;
 export const SCORE_CAUTION_PENALTY = 100000;
 
-/** 判定項目数 */
-export const TOTAL_CRITERIA = 5;
+/** パーセント表記の上限 */
+export const PERCENT_MAX = 100;
+
+/** 厳しさを調整できる判定項目（stability / violation は固定判定） */
+export const ADJUSTABLE_CRITERIA = ["salary", "holiday", "tenure"] as const satisfies readonly AdjustableKey[];
+
+export const DEFAULT_SETTINGS: UserSettings = {
+  strictness: { salary: "normal", holiday: "normal", tenure: "normal" },
+};
 
 /** 検索の最大件数 */
 export const SEARCH_MAX_RESULTS = 20;

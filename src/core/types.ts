@@ -11,6 +11,8 @@ export interface Violation {
   law: string;
   /** 事案概要（PDF記載のまま） */
   summary: string;
+  /** 事業場所在地（PDF記載のまま）。本社と別の場所の事案もあるため画面に表示して確認できるようにする */
+  location?: string;
 }
 
 export interface SourceInfo {
@@ -50,7 +52,7 @@ export interface Company {
 
   /** 月平均所定外労働時間（残業時間, gBizINFO 職場情報） */
   overtimeHoursPerMonth: number | null;
-  /** 有給休暇取得率（0〜100の%, gBizINFO 職場情報。取れなければ null） */
+  /** 有給休暇取得率（0〜100の%）。現状ソースなしで常に null（将来ソースが見つかれば対応） */
   paidLeaveRate: number | null;
 
   /** 厚労省の公表事案。該当なしは空配列 */
@@ -77,9 +79,12 @@ export type Strictness = "loose" | "normal" | "strict";
 export type CriterionKey = "salary" | "holiday" | "stability" | "tenure" | "violation";
 
 export interface UserSettings {
-  /** 項目ごとの厳しさ。violation は常に固定判定なので対象外 */
-  strictness: Record<Exclude<CriterionKey, "violation">, Strictness>;
+  /** 項目ごとの厳しさ。stability・violation は固定判定なので対象外 */
+  strictness: Record<"salary" | "holiday" | "tenure", Strictness>;
 }
+
+/** 厳しさを調整できる項目のキー */
+export type AdjustableKey = keyof UserSettings["strictness"];
 
 export type CriterionStatus = "pass" | "fail" | "nodata";
 

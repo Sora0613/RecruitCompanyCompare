@@ -10,9 +10,9 @@ export const CRITERION_LABELS: Record<CriterionKey, string> = {
 };
 
 export const VERDICT_LABELS: Record<Verdict, string> = {
-  ok: "✅ 応募OK",
-  conditional: "🟡 条件つきでOK",
-  caution: "⛔ 要注意",
+  ok: "応募OK",
+  conditional: "条件つきでOK",
+  caution: "要注意",
 };
 
 export const RED_FLAG_LABELS: Record<RedFlag, string> = {
