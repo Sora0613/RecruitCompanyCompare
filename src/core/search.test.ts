@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { searchCompanies } from "./search";
+import { createSearchIndex, searchCompanies, searchIndex } from "./search";
 import { makeCompany } from "./test-helpers";
 import { SEARCH_MAX_RESULTS } from "./constants";
 
@@ -54,5 +54,20 @@ describe("searchCompanies", () => {
   });
   it("一致なしは空配列", () => {
     expect(searchCompanies(all, "zzz")).toEqual([]);
+  });
+});
+
+describe("searchIndex", () => {
+  it("searchCompanies と同じ結果を返す", () => {
+    const index = createSearchIndex(all);
+    for (const q of ["トヨタ", "とよたつう", "72", "abc", "zzz", ""]) {
+      expect(searchIndex(index, q).map((c) => c.edinetCode)).toEqual(searchCompanies(all, q).map((c) => c.edinetCode));
+    }
+  });
+  it("limit 指定可", () => {
+    const many = Array.from({ length: 30 }, (_, i) => makeCompany({ edinetCode: `E${i}`, name: `サンプル${i}` }));
+    const index = createSearchIndex(many);
+    expect(searchIndex(index, "サンプル")).toHaveLength(20);
+    expect(searchIndex(index, "サンプル", 3)).toHaveLength(3);
   });
 });

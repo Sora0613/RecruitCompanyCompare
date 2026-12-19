@@ -2,22 +2,22 @@ import { HIGH_TURNOVER_AGE, HIGH_TURNOVER_TENURE_YEARS, TOO_SMALL_EMPLOYEES } fr
 import type { CriterionKey, RedFlag, Verdict } from "./types";
 
 export const CRITERION_LABELS: Record<CriterionKey, string> = {
-  salary: "給与",
-  holiday: "休み",
-  stability: "安定",
-  tenure: "定着",
-  violation: "法令違反",
+  salary: "平均年収",
+  stability: "純損益",
+  workstyle: "勤続・育休",
+  violation: "公表事案",
 };
 
 export const VERDICT_LABELS: Record<Verdict, string> = {
-  ok: "✅ 応募OK",
-  conditional: "🟡 条件つきでOK",
-  caution: "⛔ 要注意",
+  ok: "条件クリア",
+  conditional: "一部クリア",
+  caution: "確認事項あり",
 };
 
+/** 確認しておきたい点。企業を評価する語は使わず、公開データ上の事実だけを書く */
 export const RED_FLAG_LABELS: Record<RedFlag, string> = {
-  consecutiveLosses: "直近3期のうち2期以上が赤字",
-  goingConcern: "「会社を続けられるか疑わしい」との注記あり",
-  tooSmall: `従業員が${TOO_SMALL_EMPLOYEES}人未満`,
-  highTurnoverSign: `平均年齢${HIGH_TURNOVER_AGE}歳未満で勤続${HIGH_TURNOVER_TENURE_YEARS}年未満（人の入れ替わりが多い可能性）`,
+  consecutiveLosses: "直近3期のうち2期以上で当期純損失",
+  goingConcern: "有価証券報告書に「継続企業の前提に関する注記」の記載あり",
+  tooSmall: `従業員数が${TOO_SMALL_EMPLOYEES}人未満`,
+  highTurnoverSign: `平均年齢${HIGH_TURNOVER_AGE}歳未満かつ平均勤続年数${HIGH_TURNOVER_TENURE_YEARS}年未満`,
 };

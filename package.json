@@ -11,9 +11,12 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "batch": "tsx batch/main.ts",
-    "mock:data": "tsx batch/mock/generate-mock.ts"
+    "mock:data": "tsx batch/mock/generate-mock.ts",
+    "batch:local": "tsx --env-file=.env batch/main.ts",
+    "dev:preview": "DATA_FILE=batch/.cache/companies.preview.json vite"
   },
   "dependencies": {
+    "lucide-react": "^1.93.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -25,6 +28,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.1",
+    "@vitest/coverage-v8": "^5.1.2",
     "fflate": "^0.8.4",
     "jsdom": "^31.3.0",
     "pdfjs-dist": "^6.5.438",

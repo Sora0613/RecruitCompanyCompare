@@ -1,7 +1,7 @@
 // バッチ（batch/）と画面（src/app/）が共有するデータ契約。
 // 変更する場合は docs/SPEC.md も合わせて更新すること。
 
-/** 法令違反の公表事案（厚労省「労働基準関係法令違反に係る公表事案」） */
+/** 法令違反の公表事案（厚生労働省「労働基準関係法令違反に係る公表事案」） */
 export interface Violation {
   /** 公表日 YYYY-MM-DD */
   publishedDate: string;
@@ -11,12 +11,17 @@ export interface Violation {
   law: string;
   /** 事案概要（PDF記載のまま） */
   summary: string;
+  /** 事業場所在地（PDF記載のまま）。本社と別の場所の事案もあるため画面に表示して確認できるようにする */
+  location?: string;
 }
 
 export interface SourceInfo {
-  /** EDINET: 有価証券報告書の書類管理番号と対象期間 */
-  edinet?: { docId: string; periodEnd: string };
-  /** gBizINFO 職場情報の取得日 YYYY-MM-DD */
+  /**
+   * EDINET: 書類管理番号と対象期間。docType 省略時は有価証券報告書。
+   * registrationStatement（有価証券届出書）のとき periodEnd は決算期末ではなく提出日。
+   */
+  edinet?: { docId: string; periodEnd: string; docType?: "annualReport" | "registrationStatement" };
+  /** gBizINFO の取得日 YYYY-MM-DD（現状は本社所在地＝都道府県の補完にのみ使用） */
   gbiz?: { fetchedAt: string };
 }
 
@@ -37,6 +42,8 @@ export interface Company {
 
   /** 従業員数（提出会社単体） */
   employees: number | null;
+  /** 従業員数（連結＝グループ全体）。連結決算をしていない会社は null。規模の判定に優先して使う（持株会社対策） */
+  consolidatedEmployees: number | null;
   /** 平均年齢（歳） */
   averageAge: number | null;
   /** 平均勤続年数（年） */
@@ -48,12 +55,11 @@ export interface Company {
   /** 継続企業の前提に関する注記（GC注記）の有無 */
   goingConcernNote: boolean | null;
 
-  /** 月平均所定外労働時間（残業時間, gBizINFO 職場情報） */
-  overtimeHoursPerMonth: number | null;
-  /** 有給休暇取得率（0〜100の%, gBizINFO 職場情報。取れなければ null） */
-  paidLeaveRate: number | null;
+  /** 男性労働者の育児休業取得率（0〜100の%、提出会社、有価証券報告書）。開示がなければ null。
+   *  ※残業時間・年間休日・有給取得率は公的な一括データに無いため扱わない（gBizINFO の残業時間は 2026-12 時点で空） */
+  maleParentalLeaveRate: number | null;
 
-  /** 厚労省の公表事案。該当なしは空配列 */
+  /** 厚生労働省の公表事案。該当なしは空配列 */
   violations: Violation[];
 
   sources: SourceInfo;
@@ -62,7 +68,7 @@ export interface Company {
 export interface Dataset {
   /** データ生成日時 ISO8601 */
   generatedAt: string;
-  /** 厚労省 公表事案PDFの掲載日 YYYY-MM-DD（取得できなければ null） */
+  /** 厚生労働省 公表事案PDFの掲載日 YYYY-MM-DD（取得できなければ null） */
   mhlwAsOf: string | null;
   /** 仮データなら true（画面に「サンプルデータ」と表示する） */
   isMock: boolean;
@@ -74,12 +80,16 @@ export interface Dataset {
 export type Strictness = "loose" | "normal" | "strict";
 
 /** 判定項目 */
-export type CriterionKey = "salary" | "holiday" | "stability" | "tenure" | "violation";
+export type CriterionKey = "salary" | "stability" | "workstyle" | "violation";
 
 export interface UserSettings {
-  /** 項目ごとの厳しさ。violation は常に固定判定なので対象外 */
-  strictness: Record<Exclude<CriterionKey, "violation">, Strictness>;
+  /** 項目ごとの厳しさ。stability・violation は固定判定なので対象外。
+   *  workstyle（働きやすさ）は平均勤続年数＋（取れれば）男性育休取得率で判定する */
+  strictness: Record<"salary" | "workstyle", Strictness>;
 }
+
+/** 厳しさを調整できる項目のキー */
+export type AdjustableKey = keyof UserSettings["strictness"];
 
 export type CriterionStatus = "pass" | "fail" | "nodata";
 
@@ -94,14 +104,14 @@ export interface CriterionResult {
   industryTopPercent: number | null;
 }
 
-/** 「変な会社」に該当する理由 */
+/** 追加で確認しておきたい点（公開データに一定の条件を機械的に当てはめたもの。企業の評価ではない） */
 export type RedFlag = "consecutiveLosses" | "goingConcern" | "tooSmall" | "highTurnoverSign";
 
 export type Verdict = "ok" | "conditional" | "caution";
 
 export interface Judgment {
   verdict: Verdict;
-  /** pass した項目数 / 判定項目数（5） */
+  /** pass した項目数 / 判定項目数（4） */
   passedCount: number;
   totalCount: number;
   criteria: CriterionResult[];

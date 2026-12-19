@@ -5,7 +5,7 @@ export function percentile(values: readonly number[], p: number): number | null 
   const rank = (p / 100) * (sorted.length - 1);
   const lo = Math.floor(rank);
   const hi = Math.ceil(rank);
-  const loV = sorted[lo] as number;
-  const hiV = sorted[hi] as number;
+  const loV = sorted[lo] !;
+  const hiV = sorted[hi] !;
   return loV + (hiV - loV) * (rank - lo);
 }

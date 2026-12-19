@@ -1,11 +1,7 @@
-import type { UserSettings } from "./types";
-
-export const DEFAULT_SETTINGS: UserSettings = {
-  strictness: { salary: "normal", holiday: "normal", stability: "normal", tenure: "normal" },
-};
-
-export { normalizeForSearch } from "./normalize";
-export { searchCompanies } from "./search";
+export { ADJUSTABLE_CRITERIA, DEFAULT_SETTINGS } from "./constants";
+export { CORPORATE_FORMS, normalizeForSearch } from "./normalize";
+export { createSearchIndex, searchCompanies, searchIndex } from "./search";
+export type { SearchIndex } from "./search";
 export { percentile } from "./percentile";
 export { createJudgeContext, judgeCompany } from "./judge";
 export type { JudgeContext } from "./judge";
